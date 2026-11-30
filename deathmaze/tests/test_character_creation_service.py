@@ -26,6 +26,33 @@ def test_base_stats_and_magic_user_classification():
     assert CharacterCreationRules.is_magic_user_class(ClassType.THIEF) is False
 
 
+def test_weapon_and_bonus_rule_helpers():
+    """Verify weapon selection, effective weapon lists, Option B choice, and secondary spell rules."""
+    assert CharacterCreationRules.uses_weapon_selection(ClassType.HERO) is True
+    assert CharacterCreationRules.uses_weapon_selection(ClassType.HEALER) is False
+    assert CharacterCreationRules.uses_weapon_selection(ClassType.PEACE_MAKER) is False
+
+    raw_weapons = [WeaponType.SWORD, WeaponType.AXE]
+    hero_weapons = CharacterCreationRules.get_effective_weapons(ClassType.HERO, raw_weapons)
+    assert hero_weapons == [WeaponType.SWORD, WeaponType.AXE]
+    assert hero_weapons is not raw_weapons
+    hero_weapons.append(WeaponType.DAGGER)
+    assert raw_weapons == [WeaponType.SWORD, WeaponType.AXE]
+
+    assert CharacterCreationRules.get_effective_weapons(ClassType.HEALER, raw_weapons) == [WeaponType.DAGGER]
+    assert CharacterCreationRules.get_effective_weapons(ClassType.PEACE_MAKER, raw_weapons) == []
+
+    assert CharacterCreationRules.requires_bonus_b_weapon_choice("b", [WeaponType.SWORD, WeaponType.AXE]) is True
+    assert CharacterCreationRules.requires_bonus_b_weapon_choice("b", [WeaponType.SWORD]) is False
+    assert CharacterCreationRules.requires_bonus_b_weapon_choice("a", [WeaponType.SWORD, WeaponType.AXE]) is False
+
+    assert CharacterCreationRules.requires_secondary_spell(ClassType.WIZARD, "d") is True
+    assert CharacterCreationRules.requires_secondary_spell(ClassType.WIZARD, "c") is False
+    assert CharacterCreationRules.requires_secondary_spell(ClassType.PEACE_MAKER, "c") is True
+    assert CharacterCreationRules.requires_secondary_spell(ClassType.PEACE_MAKER, "d") is True
+    assert CharacterCreationRules.requires_secondary_spell(ClassType.HERO, "d") is False
+
+
 def test_initialize_stats_and_starting_bonuses_directly():
     """Verify CharacterCreationRules stat initialization and bonus options."""
     fighter = Character(name="Boros", class_type=ClassType.HERO)

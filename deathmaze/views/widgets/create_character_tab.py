@@ -1,12 +1,9 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QListView,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -19,34 +16,32 @@ from app.models.character import CharacterCreationConfig
 from app.models.enums import ClassType, WeaponType
 from app.services.character_creation_rules import CharacterCreationRules
 from app.services.character_manager import CharacterManager
-from views.widgets.spell_selector import SpellSelectorWidget
-from views.widgets.starting_bonus import StartingBonusWidget
-from views.widgets.weapon_selector import WeaponSelectorWidget
+from views.widgets.create_character_pages import build_wizard_pages
+from views.widgets.theme_helpers import WIZARD_DARK_STYLESHEET, style_sub_widgets
 
 
 class CreateCharacterTab(QWidget):
     """Dedicated tab view for creating a character with dynamic steps, progress stepper, and centered card layout."""
 
-    character_created = Signal(str)  # Emits new character name upon save
-    cancelled = Signal()             # Emits when user cancels or discards
+    character_created = Signal(str)
+    cancelled = Signal()
 
     def __init__(self, manager: CharacterManager, parent=None):
         super().__init__(parent)
         self.manager = manager
+        self.setStyleSheet(WIZARD_DARK_STYLESHEET)
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(16, 16, 16, 16)
         main_layout.setSpacing(12)
 
-        self.setStyleSheet(self._build_wizard_stylesheet())
-
-        # --- TOP: Dynamic Progress Stepper Indicator ---
+        # Top stepper
         self.stepper_container = QWidget()
         self.stepper_inner_layout = QHBoxLayout(self.stepper_container)
         self.stepper_inner_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.stepper_container)
 
-        # --- CENTER: Scrollable Centered Card Container ---
+        # Center scrollable card
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QScrollArea.NoFrame)
@@ -60,252 +55,82 @@ class CreateCharacterTab(QWidget):
         self.card_frame.setObjectName("WizardCard")
         self.card_frame.setFixedWidth(540)
 
-        card_inner_layout = QVBoxLayout(self.card_frame)
         self.stack = QStackedWidget()
+        pages = build_wizard_pages()
+        self.page1 = pages.page1
+        self.name_input = pages.name_input
+        self.error_label = pages.error_label
+        self.class_combo = pages.class_combo
 
-        # --- PAGE 1: Identity & Class ---
-        self.page1 = QWidget()
-        p1_layout = QVBoxLayout(self.page1)
+        self.page2 = pages.page2
+        self.stats_label = pages.stats_label
+        self.weapon_selector = pages.weapon_selector
+        self.equipped_label = pages.equipped_label
+        self.equipped_combo = pages.equipped_combo
 
-        p1_layout.addWidget(QLabel("<h2>Step 1: Identity & Class</h2>"))
-        p1_layout.addWidget(QLabel("<font color='#94a3b8'>Choose a unique name and profession for your adventurer.</font>"))
-        p1_layout.addSpacing(10)
+        self.page3 = pages.page3
+        self.spell_selector_1 = pages.spell_selector_1
 
-        p1_layout.addWidget(QLabel("<b>Character Name:</b>"))
-        self.name_input = QLineEdit()
-        self.name_input.setPlaceholderText("Enter a unique character name")
-        self.name_input.textChanged.connect(self._validate_step1)
-        p1_layout.addWidget(self.name_input)
+        self.page_final = pages.page_final
+        self.bonus_widget = pages.bonus_widget
+        self.weapon_label_bonus_b = pages.weapon_label_bonus_b
+        self.weapon_combo_bonus_b = pages.weapon_combo_bonus_b
+        self.spell_label_2 = pages.spell_label_2
+        self.spell_selector_2 = pages.spell_selector_2
 
-        self.error_label = QLabel()
-        self.error_label.setStyleSheet("color: #f87171; font-weight: bold;")
-        p1_layout.addWidget(self.error_label)
+        for page in (self.page1, self.page2, self.page3, self.page_final):
+            self.stack.addWidget(page)
 
-        p1_layout.addSpacing(10)
-        p1_layout.addWidget(QLabel("<b>Character Class:</b>"))
-        self.class_combo = QComboBox()
-        self._apply_dark_dropdown_fix(self.class_combo)
-        for ct in ClassType:
-            self.class_combo.addItem(ct.name.replace("_", " ").title(), ct)
-        self.class_combo.currentIndexChanged.connect(self._validate_step1)
-        p1_layout.addWidget(self.class_combo)
-        p1_layout.addStretch()
-        self.stack.addWidget(self.page1)
-
-        # --- PAGE 2: Weapon Selection & Equipment ---
-        self.page2 = QWidget()
-        p2_layout = QVBoxLayout(self.page2)
-
-        p2_layout.addWidget(QLabel("<h2>Step 2: Weapon & Combat Gear</h2>"))
-        p2_layout.addWidget(QLabel("<font color='#94a3b8'>Select starting weapons and choose your equipped weapon.</font>"))
-        p2_layout.addSpacing(10)
-
-        self.stats_label = QLabel()
-        p2_layout.addWidget(self.stats_label)
-
-        self.weapon_selector = WeaponSelectorWidget()
-        self._connect_weapon_checkbox_signals()
-        p2_layout.addWidget(self.weapon_selector)
-
-        self.equipped_label = QLabel("<b>Equip Weapon (Required):</b>")
-        self.equipped_combo = QComboBox()
-        self._apply_dark_dropdown_fix(self.equipped_combo)
-        p2_layout.addWidget(self.equipped_label)
-        p2_layout.addWidget(self.equipped_combo)
-
-        self.equipped_label.setVisible(False)
-        self.equipped_combo.setVisible(False)
-
-        p2_layout.addStretch()
-        self.stack.addWidget(self.page2)
-
-        # --- PAGE 3 (Magic Users Only): Spell Selection ---
-        self.page3 = QWidget()
-        p3_layout = QVBoxLayout(self.page3)
-
-        p3_layout.addWidget(QLabel("<h2>Spell Selection</h2>"))
-        p3_layout.addWidget(QLabel("<font color='#94a3b8'>Select your starting magical spells.</font>"))
-        p3_layout.addSpacing(10)
-
-        self.spell_selector_1 = SpellSelectorWidget()
-        self._style_sub_widgets(self.spell_selector_1)
-        p3_layout.addWidget(QLabel("<b>Primary Spell:</b>"))
-        p3_layout.addWidget(self.spell_selector_1)
-        p3_layout.addStretch()
-        self.stack.addWidget(self.page3)
-
-        # --- FINAL PAGE: Starting Bonuses ---
-        self.page_final = QWidget()
-        p_final_layout = QVBoxLayout(self.page_final)
-
-        p_final_layout.addWidget(QLabel("<h2>Starting Bonuses</h2>"))
-        p_final_layout.addWidget(QLabel("<font color='#94a3b8'>Choose your starting advantage or bonus feature.</font>"))
-        p_final_layout.addSpacing(10)
-
-        self.bonus_widget = StartingBonusWidget()
-        self._style_sub_widgets(self.bonus_widget)
-        self.bonus_widget.bonus_changed.connect(self._on_bonus_changed)
-        p_final_layout.addWidget(self.bonus_widget)
-
-        self.weapon_label_bonus_b = QLabel("<b>Weapon for Skill Bonus (+1):</b>")
-        self.weapon_combo_bonus_b = QComboBox()
-        self._apply_dark_dropdown_fix(self.weapon_combo_bonus_b)
-        self.weapon_label_bonus_b.setVisible(False)
-        self.weapon_combo_bonus_b.setVisible(False)
-
-        p_final_layout.addWidget(self.weapon_label_bonus_b)
-        p_final_layout.addWidget(self.weapon_combo_bonus_b)
-
-        self.spell_selector_2 = SpellSelectorWidget()
-        self._style_sub_widgets(self.spell_selector_2)
-        self.spell_selector_2.setVisible(False)
-        self.spell_label_2 = QLabel("<b>Secondary Spell (Bonus Option D / C):</b>")
-        self.spell_label_2.setVisible(False)
-
-        p_final_layout.addWidget(self.spell_label_2)
-        p_final_layout.addWidget(self.spell_selector_2)
-        p_final_layout.addStretch()
-        self.stack.addWidget(self.page_final)
-
-        card_inner_layout.addWidget(self.stack)
+        QVBoxLayout(self.card_frame).addWidget(self.stack)
         card_layout.addWidget(self.card_frame)
         scroll_area.setWidget(card_container)
         main_layout.addWidget(scroll_area)
 
-        # --- DIVIDER LINE ---
+        # Divider & sticky action footer
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setFrameShadow(QFrame.Sunken)
         line.setStyleSheet("background-color: #334155;")
         main_layout.addWidget(line)
 
-        # --- BOTTOM: Sticky Action Footer ---
         footer_layout = QHBoxLayout()
-
         self.btn_back = QPushButton("< Back")
-        self.btn_back.setVisible(False)
-        self.btn_back.clicked.connect(self._on_back_clicked)
-
         self.btn_cancel = QPushButton("Cancel / Discard")
-        self.btn_cancel.clicked.connect(self._on_cancel_clicked)
-
         self.btn_next = QPushButton("Next >")
-        self.btn_next.clicked.connect(self._on_next_clicked)
-
         self.btn_save = QPushButton("Save & Recruit")
-        self.btn_save.setVisible(False)
-        self.btn_save.clicked.connect(self._on_save_clicked)
 
         footer_layout.addWidget(self.btn_cancel)
         footer_layout.addStretch()
         footer_layout.addWidget(self.btn_back)
         footer_layout.addWidget(self.btn_next)
         footer_layout.addWidget(self.btn_save)
-
         main_layout.addLayout(footer_layout)
 
-        self._update_stepper_indicators(0)
+        # Wire signals
+        self.name_input.textChanged.connect(self._validate_step1)
+        self.class_combo.currentIndexChanged.connect(self._validate_step1)
+        self.bonus_widget.bonus_changed.connect(self._on_bonus_changed)
+        self.btn_back.clicked.connect(self._on_back_clicked)
+        self.btn_cancel.clicked.connect(self._on_cancel_clicked)
+        self.btn_next.clicked.connect(self._on_next_clicked)
+        self.btn_save.clicked.connect(self._on_save_clicked)
+        self.weapon_selector.selection_changed.connect(self._on_weapon_selection_changed)
+
+        self._set_step(self.page1, 0)
         self._validate_step1()
 
     @staticmethod
-    def _build_wizard_stylesheet() -> str:
-        return """
-            QWidget {
-                color: #f8fafc;
-            }
-            QFrame#WizardCard {
-                background-color: #1e293b;
-                border: 1px solid #334155;
-                border-radius: 8px;
-                padding: 20px;
-            }
-            QLabel {
-                color: #f8fafc;
-            }
-            QLineEdit, QComboBox {
-                background-color: #0f172a;
-                color: #f8fafc;
-                border: 1px solid #475569;
-                border-radius: 4px;
-                padding: 6px;
-            }
-            QComboBox::drop-down {
-                subcontrol-origin: padding;
-                subcontrol-position: top right;
-                width: 20px;
-                border-left-width: 1px;
-                border-left-color: #475569;
-                border-left-style: solid;
-                border-top-right-radius: 4px;
-                border-bottom-right-radius: 4px;
-            }
-            QComboBox QAbstractItemView {
-                background-color: #0f172a;
-                color: #f8fafc;
-                selection-background-color: #38bdf8;
-                selection-color: #0f172a;
-                border: 1px solid #475569;
-            }
-            QPushButton {
-                background-color: #334155;
-                color: #f8fafc;
-                border: 1px solid #475569;
-                border-radius: 4px;
-                padding: 6px 14px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: #475569;
-            }
-            QPushButton:disabled {
-                background-color: #1e293b;
-                color: #64748b;
-                border: 1px solid #1e293b;
-            }
-        """
+    def _populate_weapon_combo(combo: QComboBox, weapons: list[WeaponType]) -> None:
+        combo.clear()
+        for w_type in weapons:
+            display_name = w_type.name.replace("_", " ").title() if isinstance(w_type, WeaponType) else str(w_type)
+            combo.addItem(display_name, w_type)
 
-    def _apply_dark_dropdown_fix(self, combo: QComboBox) -> None:
-        """Forces QComboBox popup view to adhere to dark theme colors, bypassing native OS style overrides."""
-        view = QListView(combo)
-        combo.setView(view)
-        view.setStyleSheet("""
-            QListView {
-                background-color: #0f172a;
-                color: #f8fafc;
-                selection-background-color: #38bdf8;
-                selection-color: #0f172a;
-                border: 1px solid #475569;
-            }
-        """)
-
-    def _style_sub_widgets(self, widget: QWidget) -> None:
-        """Recursively finds all QComboBox widgets inside sub-components and applies the dark dropdown fix."""
-        for combo in widget.findChildren(QComboBox):
-            self._apply_dark_dropdown_fix(combo)
-
-    def _connect_weapon_checkbox_signals(self) -> None:
-        """Connects checkbox toggles once so selection changes are not handled multiple times."""
-        for chk in self.weapon_selector.findChildren(QCheckBox):
-            if not chk.property("_weapon_signal_connected"):
-                chk.toggled.connect(self._on_weapon_selection_changed)
-                chk.setProperty("_weapon_signal_connected", True)
-
-    def _effective_weapons_for_class(self, class_type: ClassType) -> list[WeaponType]:
-        """Returns the effective starting weapon list for the given class."""
-        if class_type == ClassType.HEALER:
-            return [WeaponType.DAGGER]
-        if class_type == ClassType.PEACE_MAKER:
-            return []
-        return list(self.weapon_selector.get_selected_weapons())
-
-    def _requires_secondary_spell(self, class_type: ClassType, bonus_key: str) -> bool:
-        """Returns True when the selected class and bonus option grant a secondary spell."""
-        if not self._is_magic_user():
-            return False
-        return bonus_key == "d" or (class_type == ClassType.PEACE_MAKER and bonus_key == "c")
+    def _current_class(self) -> ClassType:
+        return self.class_combo.currentData()
 
     def _is_magic_user(self) -> bool:
-        ct = self.class_combo.currentData()
+        ct = self._current_class()
         return isinstance(ct, ClassType) and CharacterCreationRules.is_magic_user_class(ct)
 
     def _get_total_steps(self) -> int:
@@ -326,11 +151,7 @@ class CreateCharacterTab(QWidget):
         for i, name in enumerate(step_names):
             lbl_text = f"<b>{i + 1}. {name}</b>" if i == current_step_idx else f"{i + 1}. {name}"
             lbl = QLabel(lbl_text)
-            if i != current_step_idx:
-                lbl.setStyleSheet("color: #64748b;")
-            else:
-                lbl.setStyleSheet("color: #38bdf8; font-weight: bold;")
-
+            lbl.setStyleSheet("color: #38bdf8; font-weight: bold;" if i == current_step_idx else "color: #64748b;")
             self.stepper_inner_layout.addWidget(lbl)
 
             if i < total - 1:
@@ -339,6 +160,15 @@ class CreateCharacterTab(QWidget):
                 self.stepper_inner_layout.addWidget(arrow)
 
         self.stepper_inner_layout.addStretch()
+
+    def _set_step(self, page: QWidget, step_index: int) -> None:
+        self.stack.setCurrentWidget(page)
+        self._update_stepper_indicators(step_index)
+
+        is_final_step = page == self.page_final
+        self.btn_back.setVisible(page != self.page1)
+        self.btn_next.setVisible(not is_final_step)
+        self.btn_save.setVisible(is_final_step)
 
     def _validate_step1(self) -> None:
         name = self.name_input.text().strip()
@@ -356,27 +186,19 @@ class CreateCharacterTab(QWidget):
         self.btn_next.setEnabled(True)
 
     def _on_weapon_selection_changed(self) -> None:
-        class_type = self.class_combo.currentData()
-        if class_type in {ClassType.PEACE_MAKER, ClassType.HEALER}:
+        class_type = self._current_class()
+        if not isinstance(class_type, ClassType) or not CharacterCreationRules.uses_weapon_selection(class_type):
             self.equipped_label.setVisible(False)
             self.equipped_combo.setVisible(False)
             self.btn_next.setEnabled(True)
             return
 
         selected_weapons = self.weapon_selector.get_selected_weapons()
-        self.equipped_combo.clear()
-
-        if selected_weapons:
-            for w_type in selected_weapons:
-                display_name = w_type.name.replace("_", " ").title() if isinstance(w_type, WeaponType) else str(w_type)
-                self.equipped_combo.addItem(display_name, w_type)
-            self.equipped_label.setVisible(True)
-            self.equipped_combo.setVisible(True)
-            self.btn_next.setEnabled(True)
-        else:
-            self.equipped_label.setVisible(False)
-            self.equipped_combo.setVisible(False)
-            self.btn_next.setEnabled(False)
+        self._populate_weapon_combo(self.equipped_combo, selected_weapons)
+        has_weapons = bool(selected_weapons)
+        self.equipped_label.setVisible(has_weapons)
+        self.equipped_combo.setVisible(has_weapons)
+        self.btn_next.setEnabled(has_weapons)
 
     def _on_next_clicked(self) -> None:
         name = self.name_input.text().strip()
@@ -384,118 +206,80 @@ class CreateCharacterTab(QWidget):
             return
 
         current_widget = self.stack.currentWidget()
+        class_type = self._current_class()
         is_magic = self._is_magic_user()
-        class_type = self.class_combo.currentData()
 
         if current_widget == self.page1:
-            base_stats = CharacterCreationRules.BASE_STATS.get(
-                class_type, {"hp": 6, "mr": 1, "detrap": 0}
-            )
+            base_stats = CharacterCreationRules.BASE_STATS.get(class_type, {"hp": 6, "mr": 1, "detrap": 0})
             self.stats_label.setText(
                 f"<b>Base Stats:</b> HP: {base_stats['hp']} | "
                 f"Magic Resistance: {base_stats['mr']} | "
                 f"Detrap Skill: {base_stats['detrap']}"
             )
 
-            if class_type in {ClassType.PEACE_MAKER, ClassType.HEALER}:
-                self.weapon_selector.setVisible(False)
-                self.equipped_label.setVisible(False)
-                self.equipped_combo.setVisible(False)
-                self.btn_next.setEnabled(True)
-            else:
-                self.weapon_selector.setVisible(True)
+            uses_weapons = isinstance(class_type, ClassType) and CharacterCreationRules.uses_weapon_selection(class_type)
+            self.weapon_selector.setVisible(uses_weapons)
+            if uses_weapons:
                 self.weapon_selector.set_class(class_type)
-                self._connect_weapon_checkbox_signals()
-                self._on_weapon_selection_changed()
+            self._on_weapon_selection_changed()
 
-            self.stack.setCurrentWidget(self.page2)
-            self._update_stepper_indicators(1)
-            self.btn_back.setVisible(True)
+            self._set_step(self.page2, 1)
 
         elif current_widget == self.page2:
             if is_magic:
                 self.spell_selector_1.set_class(class_type)
-                self._style_sub_widgets(self.spell_selector_1)
-                self.stack.setCurrentWidget(self.page3)
-                self._update_stepper_indicators(2)
+                style_sub_widgets(self.spell_selector_1)
+                self._set_step(self.page3, 2)
             else:
-                self.bonus_widget.configure_for_class(class_type)
-                self._style_sub_widgets(self.bonus_widget)
-                self._prepare_bonus_b_options()
-                self.stack.setCurrentWidget(self.page_final)
-                self._update_stepper_indicators(2)
-                self.btn_next.setVisible(False)
-                self.btn_save.setVisible(True)
+                self._enter_final_step(step_index=2)
 
         elif current_widget == self.page3 and is_magic:
-            self.bonus_widget.configure_for_class(class_type)
-            self._style_sub_widgets(self.bonus_widget)
-            self._prepare_bonus_b_options()
-            self.stack.setCurrentWidget(self.page_final)
-            self._update_stepper_indicators(3)
-            self.btn_next.setVisible(False)
-            self.btn_save.setVisible(True)
+            self._enter_final_step(step_index=3)
 
-    def _prepare_bonus_b_options(self) -> None:
-        """Populates the Option B weapon dropdown based on the effective weapons for the class."""
-        class_type = self.class_combo.currentData()
-        self.weapon_combo_bonus_b.clear()
-
-        weapons_list = self._effective_weapons_for_class(class_type)
-        for w_type in weapons_list:
-            display_name = w_type.name.replace("_", " ").title() if isinstance(w_type, WeaponType) else str(w_type)
-            self.weapon_combo_bonus_b.addItem(display_name, w_type)
-
-        bonus = self.bonus_widget.get_selected_bonus()
-        show_bonus_b = bonus == "b" and len(weapons_list) > 1
-        self.weapon_label_bonus_b.setVisible(show_bonus_b)
-        self.weapon_combo_bonus_b.setVisible(show_bonus_b)
+    def _enter_final_step(self, step_index: int) -> None:
+        class_type = self._current_class()
+        self.bonus_widget.configure_for_class(class_type)
+        style_sub_widgets(self.bonus_widget)
+        self._on_bonus_changed(self.bonus_widget.get_selected_bonus())
+        self._set_step(self.page_final, step_index)
 
     def _on_back_clicked(self) -> None:
         current_widget = self.stack.currentWidget()
-        is_magic = self._is_magic_user()
 
         if current_widget == self.page_final:
-            if is_magic:
-                self.stack.setCurrentWidget(self.page3)
-                self._update_stepper_indicators(2)
-                self.btn_next.setVisible(True)
-                self.btn_save.setVisible(False)
+            if self._is_magic_user():
+                self._set_step(self.page3, 2)
             else:
-                self.stack.setCurrentWidget(self.page2)
-                self._update_stepper_indicators(1)
-                self.btn_next.setVisible(True)
-                self.btn_save.setVisible(False)
+                self._set_step(self.page2, 1)
                 self._on_weapon_selection_changed()
         elif current_widget == self.page3:
-            self.stack.setCurrentWidget(self.page2)
-            self._update_stepper_indicators(1)
+            self._set_step(self.page2, 1)
             self._on_weapon_selection_changed()
         elif current_widget == self.page2:
-            self.stack.setCurrentWidget(self.page1)
-            self._update_stepper_indicators(0)
-            self.btn_back.setVisible(False)
+            self._set_step(self.page1, 0)
             self.btn_next.setEnabled(True)
 
     def _on_bonus_changed(self, bonus_key: str) -> None:
-        class_type = self.class_combo.currentData()
-        weapons_list = self._effective_weapons_for_class(class_type)
+        class_type = self._current_class()
+        weapons_list = (
+            CharacterCreationRules.get_effective_weapons(class_type, self.weapon_selector.get_selected_weapons())
+            if isinstance(class_type, ClassType)
+            else []
+        )
 
-        if bonus_key == "b" and len(weapons_list) > 1:
-            self.weapon_combo_bonus_b.clear()
-            for w_type in weapons_list:
-                display_name = w_type.name.replace("_", " ").title() if isinstance(w_type, WeaponType) else str(w_type)
-                self.weapon_combo_bonus_b.addItem(display_name, w_type)
-            self.weapon_label_bonus_b.setVisible(True)
-            self.weapon_combo_bonus_b.setVisible(True)
-        else:
-            self.weapon_label_bonus_b.setVisible(False)
-            self.weapon_combo_bonus_b.setVisible(False)
+        show_bonus_b = CharacterCreationRules.requires_bonus_b_weapon_choice(bonus_key, weapons_list)
+        if show_bonus_b:
+            self._populate_weapon_combo(self.weapon_combo_bonus_b, weapons_list)
+        self.weapon_label_bonus_b.setVisible(show_bonus_b)
+        self.weapon_combo_bonus_b.setVisible(show_bonus_b)
 
-        needs_secondary_spell = self._requires_secondary_spell(class_type, bonus_key)
+        needs_secondary_spell = (
+            isinstance(class_type, ClassType)
+            and CharacterCreationRules.requires_secondary_spell(class_type, bonus_key)
+        )
         if needs_secondary_spell:
             self.spell_selector_2.set_class(class_type)
-            self._style_sub_widgets(self.spell_selector_2)
+            style_sub_widgets(self.spell_selector_2)
         self.spell_selector_2.setVisible(needs_secondary_spell)
         self.spell_label_2.setVisible(needs_secondary_spell)
 
@@ -512,30 +296,34 @@ class CreateCharacterTab(QWidget):
 
     def _on_save_clicked(self) -> None:
         name = self.name_input.text().strip()
-        class_type = self.class_combo.currentData()
+        class_type = self._current_class()
 
         if self.manager.get_character(name):
             QMessageBox.warning(self, "Name Conflict", f"A character named '{name}' already exists.")
             return
 
-        selected_weapons = self._effective_weapons_for_class(class_type)
-
-        equipped_weapon = None
-        if selected_weapons and self.equipped_combo.isVisible():
-            equipped_weapon = self.equipped_combo.currentData()
-
+        selected_weapons = (
+            CharacterCreationRules.get_effective_weapons(class_type, self.weapon_selector.get_selected_weapons())
+            if isinstance(class_type, ClassType)
+            else []
+        )
+        equipped_weapon = (
+            self.equipped_combo.currentData()
+            if selected_weapons and self.equipped_combo.isVisible()
+            else None
+        )
         primary_spell = self.spell_selector_1.get_selected_spell() if self._is_magic_user() else None
 
         bonus = self.bonus_widget.get_selected_bonus()
         secondary_spell = (
             self.spell_selector_2.get_selected_spell()
-            if self._requires_secondary_spell(class_type, bonus)
+            if isinstance(class_type, ClassType)
+            and CharacterCreationRules.requires_secondary_spell(class_type, bonus)
             else None
         )
-
         bonus_weapon_target = (
             self.weapon_combo_bonus_b.currentData()
-            if bonus == "b" and len(selected_weapons) > 1
+            if CharacterCreationRules.requires_bonus_b_weapon_choice(bonus, selected_weapons)
             else None
         )
 

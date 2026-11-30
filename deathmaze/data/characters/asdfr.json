@@ -25,11 +25,11 @@
       "skill_bonus": 1
     }
   ],
-  "equipped_weapon_index": null,
+  "equipped_weapon_index": 1,
   "items": [],
   "spells": [],
-  "bezants": 0,
-  "gems": 0,
+  "bezants": 12,
+  "gems": 20,
   "is_alive": true,
   "is_retired": false,
   "is_in_party": true,

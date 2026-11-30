@@ -1,9 +1,11 @@
+from typing import Iterable, List, Optional
+
 from app.models.character import Character, CharacterCreationConfig
-from app.models.enums import ClassType
+from app.models.enums import ClassType, WeaponType
 
 
 class CharacterCreationRules:
-    """Encapsulates class base stats, magic-user classification, and starting bonus rules."""
+    """Encapsulates class base stats, magic-user classification, weapon/bonus rules, and starting bonuses."""
 
     BASE_STATS: dict[ClassType, dict[str, int]] = {
         ClassType.HERO: {"hp": 8, "mr": 1, "detrap": 0},
@@ -14,9 +16,50 @@ class CharacterCreationRules:
         ClassType.PEACE_MAKER: {"hp": 6, "mr": 1, "detrap": 0},
     }
 
+    WEAPONLESS_CLASSES: frozenset[ClassType] = frozenset({
+        ClassType.HEALER,
+        ClassType.PEACE_MAKER,
+    })
+
     @classmethod
     def is_magic_user_class(cls, class_type: ClassType) -> bool:
         return class_type in Character.MAGIC_USER_CLASSES
+
+    @classmethod
+    def uses_weapon_selection(cls, class_type: ClassType) -> bool:
+        """Returns False for classes with fixed/no weapon selection (Healer and Peace Maker)."""
+        return class_type not in cls.WEAPONLESS_CLASSES
+
+    @classmethod
+    def get_effective_weapons(
+        cls,
+        class_type: ClassType,
+        selected_weapons: Optional[Iterable[WeaponType]] = None,
+    ) -> List[WeaponType]:
+        """Returns a new list of effective starting weapons for the given class."""
+        if class_type == ClassType.HEALER:
+            return [WeaponType.DAGGER]
+        if class_type == ClassType.PEACE_MAKER:
+            return []
+        return list(selected_weapons or [])
+
+    @classmethod
+    def requires_bonus_b_weapon_choice(
+        cls,
+        bonus_key: Optional[str],
+        effective_weapons: Iterable[WeaponType],
+    ) -> bool:
+        """Returns True when Option B requires picking among multiple effective weapons."""
+        bonus = (bonus_key or "").lower()
+        return bonus == "b" and len(list(effective_weapons)) > 1
+
+    @classmethod
+    def requires_secondary_spell(cls, class_type: ClassType, bonus_key: Optional[str]) -> bool:
+        """Returns True when a magic user selects Option D, or Option C as a Peace Maker."""
+        if not cls.is_magic_user_class(class_type):
+            return False
+        bonus = (bonus_key or "").lower()
+        return bonus == "d" or (class_type == ClassType.PEACE_MAKER and bonus == "c")
 
     @classmethod
     def initialize_character_stats(cls, character: Character, class_type: ClassType) -> None:

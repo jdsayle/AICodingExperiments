@@ -37,6 +37,48 @@ def test_step2_displays_base_stats_from_character_creation_rules(qtbot, characte
     assert f"Detrap Skill: {expected['detrap']}" in stats_text
 
 
+def test_step_navigation_keeps_footer_controls_in_sync(qtbot, character_tab):
+    tab, _ = character_tab
+
+    qtbot.keyClicks(tab.name_input, "Gideon")
+    hero_index = tab.class_combo.findData(ClassType.HERO)
+    tab.class_combo.setCurrentIndex(hero_index)
+
+    assert not tab.btn_back.isVisible()
+    assert tab.btn_next.isVisible()
+    assert not tab.btn_save.isVisible()
+
+    qtbot.mouseClick(tab.btn_next, Qt.LeftButton)
+    assert tab.stack.currentWidget() == tab.page2
+    assert tab.btn_back.isVisible()
+    assert tab.btn_next.isVisible()
+    assert not tab.btn_save.isVisible()
+
+    for checkbox in tab.weapon_selector.findChildren(QCheckBox):
+        if checkbox.text().lower() == "sword":
+            checkbox.setChecked(True)
+            break
+    assert tab.btn_next.isEnabled()
+
+    qtbot.mouseClick(tab.btn_next, Qt.LeftButton)
+    assert tab.stack.currentWidget() == tab.page_final
+    assert tab.btn_back.isVisible()
+    assert not tab.btn_next.isVisible()
+    assert tab.btn_save.isVisible()
+
+    qtbot.mouseClick(tab.btn_back, Qt.LeftButton)
+    assert tab.stack.currentWidget() == tab.page2
+    assert tab.btn_back.isVisible()
+    assert tab.btn_next.isVisible()
+    assert not tab.btn_save.isVisible()
+
+    qtbot.mouseClick(tab.btn_back, Qt.LeftButton)
+    assert tab.stack.currentWidget() == tab.page1
+    assert not tab.btn_back.isVisible()
+    assert tab.btn_next.isVisible()
+    assert not tab.btn_save.isVisible()
+
+
 def test_full_character_creation_wizard_flow(qtbot, character_tab):
     """Simulate a complete multi-step wizard walkthrough and verify character creation."""
     tab, manager = character_tab
