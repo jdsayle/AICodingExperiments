@@ -1,18 +1,63 @@
+from typing import Callable, Iterable, Optional
 from PySide6.QtWidgets import QWidget, QGridLayout, QLabel
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup
+from app.models.character import Character
 from views.widgets.character_card import CharacterCardWidget
 from views.widgets.empty_slot_widget import EmptySlotWidget
 
 
 class ActivePartyDashboardGrid(QWidget):
-    """Grid container managing drops, dual-card swaps, and 275ms sliding animations across the 3x3 tactical layout."""
-    
-    def __init__(self, main_window, parent=None):
+    """3x3 tactical grid managing card placement, drops, and 275ms sliding animations."""
+
+    def __init__(
+        self,
+        *,
+        on_swap_positions: Callable[[str, str], None],
+        on_move_to_slot: Callable[[str, int, int], None],
+        on_inspect_character: Callable[[str], None],
+        on_add_item: Callable[[str], None],
+        on_charm_broken: Callable[[str], None],
+        parent: Optional[QWidget] = None,
+    ):
         super().__init__(parent)
-        self.main_window = main_window
+        self._on_swap_positions = on_swap_positions
+        self._on_move_to_slot = on_move_to_slot
+        self._on_inspect_character = on_inspect_character
+        self._on_add_item = on_add_item
+        self._on_charm_broken = on_charm_broken
+
         self.setAcceptDrops(True)
         self.grid = QGridLayout(self)
         self.grid.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self._active_animation: Optional[QPropertyAnimation | QParallelAnimationGroup] = None
+
+    def populate(self, active_characters: Iterable[Character]) -> None:
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        occupied_slots = {}
+        for char in active_characters:
+            if 0 <= char.combat_row < 3 and 0 <= char.combat_col < 3:
+                key = (char.combat_row, char.combat_col)
+                if key not in occupied_slots:
+                    occupied_slots[key] = char
+
+        for row in range(3):
+            for col in range(3):
+                char = occupied_slots.get((row, col))
+                if char is not None:
+                    card = CharacterCardWidget(char)
+                    card.inspect_requested.connect(self._on_inspect_character)
+                    card.add_item_requested.connect(self._on_add_item)
+                    card.charm_broken_requested.connect(self._on_charm_broken)
+                    self.grid.addWidget(card, row, col)
+                else:
+                    self.grid.addWidget(EmptySlotWidget(row, col), row, col)
+
+        self.grid.setRowStretch(3, 1)
+        self.grid.setColumnStretch(3, 1)
 
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasText():
@@ -25,86 +70,77 @@ class ActivePartyDashboardGrid(QWidget):
     def dropEvent(self, event) -> None:
         source_name = event.mimeData().text()
         pos = event.position().toPoint()
-        
-        target_widget = None
-        target_row, target_col = -1, -1
-        source_widget = None
 
-        # Find source widget and target widget/slot under drop coordinates
+        source_widget: Optional[CharacterCardWidget] = None
+        target_widget: Optional[QWidget] = None
+        target_row, target_col = -1, -1
+
         for row in range(3):
             for col in range(3):
                 item = self.grid.itemAtPosition(row, col)
-                if item and item.widget():
-                    widget = item.widget()
-                    if isinstance(widget, CharacterCardWidget) and widget.character.name == source_name:
-                        source_widget = widget
-                    
-                    widget_pos = widget.mapFrom(self, pos)
-                    if widget.rect().contains(widget_pos):
-                        target_widget = widget
-                        target_row, target_col = row, col
+                if not item or not item.widget():
+                    continue
+                widget = item.widget()
+                if isinstance(widget, CharacterCardWidget) and widget.character.name == source_name:
+                    source_widget = widget
+
+                widget_pos = widget.mapFrom(self, pos)
+                if widget.rect().contains(widget_pos):
+                    target_widget = widget
+                    target_row, target_col = row, col
 
         if not source_widget or not target_widget:
             event.ignore()
             return
 
         target_name = target_widget.character.name if isinstance(target_widget, CharacterCardWidget) else None
-
         if source_name == target_name:
             event.ignore()
             return
 
-        # --- CASE A: CARD-TO-CARD SWAP (DUAL PARALLEL SLIDING ANIMATION) ---
         if isinstance(target_widget, CharacterCardWidget):
-            start_pos_a = source_widget.pos()
-            end_pos_a = target_widget.pos()
-            
-            start_pos_b = target_widget.pos()
-            end_pos_b = source_widget.pos()
+            start_a, end_a = source_widget.pos(), target_widget.pos()
+            start_b, end_b = target_widget.pos(), source_widget.pos()
 
-            # Create visual overlay for Card 1 (Dragged card)
             overlay_a = QLabel(self)
             overlay_a.setPixmap(source_widget.grab())
-            overlay_a.setGeometry(start_pos_a.x(), start_pos_a.y(), source_widget.width(), source_widget.height())
+            overlay_a.setGeometry(start_a.x(), start_a.y(), source_widget.width(), source_widget.height())
             overlay_a.show()
 
-            # Create visual overlay for Card 2 (Target card being displaced)
             overlay_b = QLabel(self)
             overlay_b.setPixmap(target_widget.grab())
-            overlay_b.setGeometry(start_pos_b.x(), start_pos_b.y(), target_widget.width(), target_widget.height())
+            overlay_b.setGeometry(start_b.x(), start_b.y(), target_widget.width(), target_widget.height())
             overlay_b.show()
 
-            # Hide both original cards during flight
             source_widget.hide()
             target_widget.hide()
 
-            # Setup animations for both cards (~275ms cinematic feel)
             anim_a = QPropertyAnimation(overlay_a, b"pos", self)
             anim_a.setDuration(275)
-            anim_a.setStartValue(start_pos_a)
-            anim_a.setEndValue(end_pos_a)
+            anim_a.setStartValue(start_a)
+            anim_a.setEndValue(end_a)
             anim_a.setEasingCurve(QEasingCurve.OutCubic)
 
             anim_b = QPropertyAnimation(overlay_b, b"pos", self)
             anim_b.setDuration(275)
-            anim_b.setStartValue(start_pos_b)
-            anim_b.setEndValue(end_pos_b)
+            anim_b.setStartValue(start_b)
+            anim_b.setEndValue(end_b)
             anim_b.setEasingCurve(QEasingCurve.OutCubic)
 
-            # Group them to run in parallel
-            self.anim_group = QParallelAnimationGroup(self)
-            self.anim_group.addAnimation(anim_a)
-            self.anim_group.addAnimation(anim_b)
+            group = QParallelAnimationGroup(self)
+            group.addAnimation(anim_a)
+            group.addAnimation(anim_b)
+            self._active_animation = group
 
             def on_swap_finished():
                 overlay_a.deleteLater()
                 overlay_b.deleteLater()
-                self.main_window.swap_character_positions(source_name, target_name)
+                self._active_animation = None
+                self._on_swap_positions(source_name, target_name)
 
-            self.anim_group.finished.connect(on_swap_finished)
-            self.anim_group.start()
+            group.finished.connect(on_swap_finished)
+            group.start()
 
-        # --- CASE B: MOVE TO EMPTY SLOT (SINGLE SLIDING ANIMATION) ---
         elif isinstance(target_widget, EmptySlotWidget):
             start_pos = source_widget.pos()
             end_pos = target_widget.pos()
@@ -116,17 +152,19 @@ class ActivePartyDashboardGrid(QWidget):
 
             source_widget.hide()
 
-            self.anim = QPropertyAnimation(overlay, b"pos", self)
-            self.anim.setDuration(275)
-            self.anim.setStartValue(start_pos)
-            self.anim.setEndValue(end_pos)
-            self.anim.setEasingCurve(QEasingCurve.OutCubic)
+            anim = QPropertyAnimation(overlay, b"pos", self)
+            anim.setDuration(275)
+            anim.setStartValue(start_pos)
+            anim.setEndValue(end_pos)
+            anim.setEasingCurve(QEasingCurve.OutCubic)
+            self._active_animation = anim
 
             def on_move_finished():
                 overlay.deleteLater()
-                self.main_window.move_character_to_slot(source_name, target_row, target_col)
+                self._active_animation = None
+                self._on_move_to_slot(source_name, target_row, target_col)
 
-            self.anim.finished.connect(on_move_finished)
-            self.anim.start()
+            anim.finished.connect(on_move_finished)
+            anim.start()
 
         event.acceptProposedAction()

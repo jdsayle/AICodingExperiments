@@ -25,8 +25,16 @@
       "skill_bonus": 0
     }
   ],
-  "equipped_weapon_index": null,
-  "items": [],
+  "equipped_weapon_index": 1,
+  "items": [
+    {
+      "name": "Blast",
+      "item_type": 5,
+      "effect": "2 Damage to Monster (First Row)",
+      "uses_remaining": 1,
+      "used_this_game": false
+    }
+  ],
   "spells": [
     {
       "name": "Mage Armor",
@@ -44,6 +52,6 @@
   "is_retired": false,
   "is_in_party": true,
   "is_npc": false,
-  "combat_row": 0,
-  "combat_col": 2
+  "combat_row": 1,
+  "combat_col": 0
 }

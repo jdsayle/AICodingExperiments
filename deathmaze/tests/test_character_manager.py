@@ -46,8 +46,8 @@ def test_character_stat_mutations_and_wealth(manager):
 
 
 def test_party_recruitment_and_capacity_cap(manager):
-    """Verify active party recruitment limits (max 6 characters)."""
-    # Create and recruit up to 6 characters
+    """Verify active party recruitment limits (max 6 PCs)."""
+    # Create and recruit up to 6 PCs
     for i in range(6):
         name = f"Hero{i}"
         config = CharacterCreationConfig(
@@ -59,10 +59,10 @@ def test_party_recruitment_and_capacity_cap(manager):
         manager.create_character_from_config(config)
         manager.add_to_party(name)
 
-    active_party = [c for c in manager.list_characters() if c.is_in_party]
-    assert len(active_party) == 6
+    active_pcs = [c for c in manager.list_characters() if c.is_in_party and not c.is_npc]
+    assert len(active_pcs) == 6
 
-    # Adding a 7th should raise ValueError
+    # Adding a 7th PC should raise ValueError
     extra_config = CharacterCreationConfig(
         name="Hero7",
         class_type=ClassType.HERO,
@@ -70,6 +70,6 @@ def test_party_recruitment_and_capacity_cap(manager):
         equipped_weapon=WeaponType.SWORD
     )
     manager.create_character_from_config(extra_config)
-    
-    with pytest.raises(ValueError, match="Active party is full"):
+
+    with pytest.raises(ValueError, match="Maximum of 6 active player characters"):
         manager.add_to_party("Hero7")

@@ -29,7 +29,7 @@ def test_granting_item_from_card_preserves_character_and_persists_item(qtbot, tm
     win.show()
 
     # Locate the Item button on Bram's card
-    cards = win.dashboard_container.findChildren(CharacterCardWidget)
+    cards = win.dashboard_grid_widget.findChildren(CharacterCardWidget)
     assert len(cards) == 1
     item_btns = [b for b in cards[0].findChildren(QPushButton) if b.text() == "Item"]
     assert len(item_btns) == 1
@@ -54,8 +54,8 @@ def test_granting_item_from_card_preserves_character_and_persists_item(qtbot, tm
     assert len(persisted.items) == 1
     assert persisted.items[0].name == "Healing"
     assert persisted.items[0].uses_remaining == 1
-    assert win.active_list.count() == 1
-    assert len(win.dashboard_container.findChildren(CharacterCardWidget)) == 1
+    assert win.sidebar.active_list.count() == 1
+    assert len(win.dashboard_grid_widget.findChildren(CharacterCardWidget)) == 1
 
 
 def make_char(

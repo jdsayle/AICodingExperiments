@@ -51,10 +51,10 @@ def test_cannot_recruit_from_tavern_when_active_party_has_9_members(qtbot, tmp_p
     win.show()
 
     # Select Valeria in tavern list
-    for row in range(win.tavern_list.count()):
-        item: QListWidgetItem = win.tavern_list.item(row)
+    for row in range(win.sidebar.tavern_list.count()):
+        item: QListWidgetItem = win.sidebar.tavern_list.item(row)
         if item.data(Qt.UserRole) == "Valeria":
-            win.tavern_list.setCurrentItem(item)
+            win.sidebar.tavern_list.setCurrentItem(item)
             break
 
     warnings = []
@@ -64,10 +64,10 @@ def test_cannot_recruit_from_tavern_when_active_party_has_9_members(qtbot, tmp_p
         staticmethod(lambda parent, title, text: warnings.append((title, text))),
     )
 
-    win.toggle_to_active_btn.click()
+    win.sidebar.toggle_to_active_btn.click()
 
     assert len(warnings) == 1
-    assert warnings[0][0] == "Party Full"
+    assert warnings[0][0] == "Cannot Recruit"
     persisted_valeria = repo.get_by_name("Valeria")
     assert persisted_valeria is not None
     assert persisted_valeria.is_in_party is False

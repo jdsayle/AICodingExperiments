@@ -1,3 +1,4 @@
+from typing import Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
     QSpinBox, QPushButton, QGroupBox, QGridLayout, QMessageBox, QDialog, QInputDialog
@@ -18,7 +19,7 @@ class CharacterInspectorWidget(QWidget):
     def __init__(self, manager: CharacterManager, parent=None):
         super().__init__(parent)
         self.manager = manager
-        self.current_character = None
+        self.current_character: Optional[Character] = None
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -31,12 +32,16 @@ class CharacterInspectorWidget(QWidget):
         self.container = QWidget()
         self.container_layout = QVBoxLayout(self.container)
 
-        self.placeholder_label = QLabel("<i>Select a character to view detailed sheet.</i>")
-        self.placeholder_label.setAlignment(Qt.AlignCenter)
-        self.container_layout.addWidget(self.placeholder_label)
+        self._show_placeholder()
 
         scroll_area.setWidget(self.container)
         main_layout.addWidget(scroll_area)
+
+    def _show_placeholder(self) -> None:
+        """Creates and displays a fresh placeholder label when no character is selected."""
+        placeholder = QLabel("<i>Select a character to view detailed sheet.</i>")
+        placeholder.setAlignment(Qt.AlignCenter)
+        self.container_layout.addWidget(placeholder)
 
     @staticmethod
     def format_item_display(item: Item) -> str:
@@ -63,7 +68,7 @@ class CharacterInspectorWidget(QWidget):
         # Rings and Medallions: omit usage text completely
         return f"🎒 [{item_type_name}] {item.name}{effect_part}"
 
-    def set_character(self, char: Character) -> None:
+    def set_character(self, char: Optional[Character]) -> None:
         """Loads and renders the interactive character inspector interface."""
         self.current_character = char
 
@@ -73,7 +78,7 @@ class CharacterInspectorWidget(QWidget):
                 item.widget().deleteLater()
 
         if not char:
-            self.container_layout.addWidget(self.placeholder_label)
+            self._show_placeholder()
             return
 
         # --- HEADER ---
@@ -171,17 +176,7 @@ class CharacterInspectorWidget(QWidget):
         items_group = QGroupBox("Inventory & Items")
         i_layout = QVBoxLayout(items_group)
 
-        top_items_row = QHBoxLayout()
-        top_items_row.addStretch()
-        self.add_item_btn = QPushButton("Item")
-        self.add_item_btn.clicked.connect(self._on_add_item_clicked)
-        top_items_row.addWidget(self.add_item_btn)
-        i_layout.addLayout(top_items_row)
-
         if not char.is_npc:
-            items_group = QGroupBox("Inventory & Items")
-            i_layout = QVBoxLayout(items_group)
-
             top_items_row = QHBoxLayout()
             top_items_row.addStretch()
             self.add_item_btn = QPushButton("Item")
@@ -207,6 +202,8 @@ class CharacterInspectorWidget(QWidget):
                     i_layout.addLayout(i_row)
             else:
                 i_layout.addWidget(QLabel("<i>No items carried.</i>"))
+        else:
+            i_layout.addWidget(QLabel("<i>NPCs do not manage personal inventory items.</i>"))
 
         self.container_layout.addWidget(items_group)
 
@@ -246,6 +243,7 @@ class CharacterInspectorWidget(QWidget):
                 self.set_character(self.current_character)
             except ValueError as e:
                 QMessageBox.warning(self, "Cannot Add Item", str(e))
+
     def _on_use_item_clicked(self, item: Item) -> None:
         if not self.current_character:
             return

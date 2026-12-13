@@ -2,7 +2,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QProgressBar, QGroupBox, QApplication, QSizePolicy, QGraphicsOpacityEffect
 )
-from PySide6.QtCore import Signal, QSize, QMimeData, Qt, QPoint, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Signal, QSize, QMimeData, Qt, QPoint, QPropertyAnimation, QEasingCurve, QEvent
 from PySide6.QtGui import QDrag
 from app.models.character import Character
 
@@ -118,6 +118,45 @@ class CharacterCardWidget(QWidget):
             group_layout.addLayout(btn_row)
 
         layout.addWidget(self.group_box)
+        self._install_drag_filters()
+
+    def _install_drag_filters(self) -> None:
+        self.group_box.installEventFilter(self)
+        for child in self.group_box.findChildren(QWidget):
+            if not isinstance(child, QPushButton):
+                child.installEventFilter(self)
+
+    def _start_drag(self, global_pos: QPoint) -> None:
+        self._drag_start_position = QPoint()
+        drag = QDrag(self)
+        mime_data = QMimeData()
+        mime_data.setText(self.character.name)
+        drag.setMimeData(mime_data)
+
+        pixmap = self.grab()
+        drag.setPixmap(pixmap)
+        drag.setHotSpot(self.mapFromGlobal(global_pos))
+
+        self.opacity_effect.setOpacity(0.5)
+        drag.exec(Qt.MoveAction)
+        self.opacity_effect.setOpacity(1.0)
+
+    def eventFilter(self, watched, event) -> bool:
+        if isinstance(watched, QPushButton):
+            return super().eventFilter(watched, event)
+
+        if event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+            self._drag_start_position = event.globalPosition().toPoint()
+        elif event.type() == QEvent.MouseMove and (event.buttons() & Qt.LeftButton):
+            if not self._drag_start_position.isNull():
+                distance = (event.globalPosition().toPoint() - self._drag_start_position).manhattanLength()
+                if distance >= QApplication.startDragDistance():
+                    self._start_drag(event.globalPosition().toPoint())
+                    return True
+        elif event.type() == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton:
+            self._drag_start_position = QPoint()
+
+        return super().eventFilter(watched, event)
 
     def fade_out_and_break_charm(self) -> None:
         self.setEnabled(False)
@@ -136,26 +175,13 @@ class CharacterCardWidget(QWidget):
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.LeftButton:
-            self._drag_start_position = event.position().toPoint()
+            self._drag_start_position = event.globalPosition().toPoint()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if not (event.buttons() & Qt.LeftButton):
+        if not (event.buttons() & Qt.LeftButton) or self._drag_start_position.isNull():
             return
 
-        distance = (event.position().toPoint() - self._drag_start_position).manhattanLength()
-        if distance < QApplication.startDragDistance():
-            return
-
-        drag = QDrag(self)
-        mime_data = QMimeData()
-        mime_data.setText(self.character.name)
-        drag.setMimeData(mime_data)
-
-        pixmap = self.grab()
-        drag.setPixmap(pixmap)
-        drag.setHotSpot(event.position().toPoint())
-
-        self.opacity_effect.setOpacity(0.5)
-        drag.exec(Qt.MoveAction)
-        self.opacity_effect.setOpacity(1.0)
+        distance = (event.globalPosition().toPoint() - self._drag_start_position).manhattanLength()
+        if distance >= QApplication.startDragDistance():
+            self._start_drag(event.globalPosition().toPoint())
