@@ -1,8 +1,8 @@
-from typing import Iterable, List, Optional
-
+from typing import Any, Iterable, List, Optional
 from app.models.character import Character, Weapon
 from app.models.enums import ClassType, ItemType, WeaponType
 
+ALLOWED_GEM_VALUES: list[int] = [1, 5, 10, 15, 20, 25, 35, 50, 75, 100, 150]
 
 class PartyRules:
     """Encapsulates active party composition, 3x3 grid slot assignment, Charmed NPCs, and Leave Maze rules."""
@@ -151,3 +151,109 @@ class PartyRules:
                 reset_pcs.append(char)
 
         return {"reset": reset_pcs, "removed_npcs": removed_npcs}
+
+    @staticmethod
+    def validate_gem_value(value: int) -> int:
+        if not isinstance(value, int) or isinstance(value, bool) or value not in ALLOWED_GEM_VALUES:
+            raise ValueError(f"Invalid gem value {value}. Allowed values: {ALLOWED_GEM_VALUES}")
+        return value
+
+    @staticmethod
+    def create_spoils_pool(bezants: int = 0, gems: Iterable[int] | None = None) -> dict[str, Any]:
+        clean_bezants = max(0, int(bezants))
+        clean_gems = [PartyRules.validate_gem_value(int(g)) for g in (gems or [])]
+        return {"bezants": clean_bezants, "gems": clean_gems}
+
+    @staticmethod
+    def add_gem(pool: dict[str, Any], value: int) -> None:
+        validated = PartyRules.validate_gem_value(int(value))
+        pool.setdefault("gems", []).append(validated)
+
+    @staticmethod
+    def remove_gem(pool: dict[str, Any], value: int) -> None:
+        validated = PartyRules.validate_gem_value(int(value))
+        gems: list[int] = pool.setdefault("gems", [])
+        if validated not in gems:
+            raise ValueError(f"No gem of value {validated} in spoils pool.")
+        gems.remove(validated)
+
+    @staticmethod
+    def gem_count(pool: dict[str, Any]) -> int:
+        return len(pool.get("gems", []))
+
+    @staticmethod
+    def gem_total_value(pool: dict[str, Any]) -> int:
+        return sum(int(g) for g in pool.get("gems", []))
+
+    @staticmethod
+    def total_spoils_value(pool: dict[str, Any]) -> int:
+        return max(0, int(pool.get("bezants", 0))) + PartyRules.gem_total_value(pool)
+
+    @staticmethod
+    def living_active_pcs(characters: Iterable[Any]) -> list[Any]:
+        return [
+            c for c in characters
+            if getattr(c, "is_in_party", False)
+            and not getattr(c, "is_npc", False)
+            and getattr(c, "is_alive", True)
+            and getattr(c, "current_hp", 1) > 0
+        ]
+
+    @staticmethod
+    def award_combat_xp(characters: Iterable[Any], total_xp: int) -> list[Any]:
+        """Divides total_xp equally (rounded down) among living active PCs only."""
+        xp_pool = max(0, int(total_xp))
+        recipients = PartyRules.living_active_pcs(characters)
+        if not recipients or xp_pool == 0:
+            return recipients
+
+        share = xp_pool // len(recipients)
+        for pc in recipients:
+            pc.combat_xp = getattr(pc, "combat_xp", 0) + share
+        return recipients
+
+    @staticmethod
+    def leave_maze_with_spoils(characters: Iterable[Any], pool: dict[str, Any]) -> dict[str, int]:
+        """
+        Converts pooled Spoils (bezants + gem values) into equal shares of Fortune
+        for surviving active PCs, resets HP/magic_wounds and recharges Magic Rings
+        for surviving active PCs, banks each PC's combat_xp into experience,
+        wipes dead PCs' fortune/experience/combat_xp, removes Charmed NPCs,
+        and clears the spoils pool.
+        """
+        char_list = list(characters)
+        survivors = PartyRules.living_active_pcs(char_list)
+        total_value = PartyRules.total_spoils_value(pool)
+        share = (total_value // len(survivors)) if survivors else 0
+
+        for char in char_list:
+            is_npc = getattr(char, "is_npc", False)
+            is_alive = getattr(char, "is_alive", True) and getattr(char, "current_hp", 1) > 0
+
+            if is_npc:
+                if getattr(char, "is_in_party", False):
+                    char.is_in_party = False
+                continue
+
+            if not is_alive:
+                char.fortune = 0
+                char.experience = 0
+                char.combat_xp = 0
+                continue
+
+            if getattr(char, "is_in_party", False):
+                char.fortune = getattr(char, "fortune", 0) + share
+                char.current_hp = char.max_hp
+                char.magic_wounds = 0
+                for item in getattr(char, "items", []):
+                    if item.item_type == ItemType.MAGIC_RING:
+                        item.used_this_game = False
+                        item.uses_remaining = 1
+
+            char.experience = getattr(char, "experience", 0) + getattr(char, "combat_xp", 0)
+            char.combat_xp = 0
+
+        pool["bezants"] = 0
+        pool["gems"] = []
+
+        return {"total_value": total_value, "share_per_survivor": share, "survivor_count": len(survivors)}

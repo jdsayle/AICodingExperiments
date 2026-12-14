@@ -18,9 +18,12 @@ class CharacterCardWidget(QWidget):
         self.character = character
         self._drag_start_position = QPoint()
 
-        self.setFixedSize(QSize(375, 260))
-        self.setMinimumSize(375, 260)
-        self.setMaximumSize(375, 260)
+        # Note: if you you change the HEIGHT value from 245 here, 
+        # The SLOT_HEIGHT in empty_slot_widget.py must match to avoid 
+        # GUI shrinking and swelling as cards are moved around 
+        self.setFixedSize(QSize(375, 245))
+        self.setMinimumSize(375, 245)
+        self.setMaximumSize(375, 245)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.setAcceptDrops(False)
 
@@ -29,7 +32,8 @@ class CharacterCardWidget(QWidget):
         self.setGraphicsEffect(self.opacity_effect)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(3, 2, 2, 3)  ### ORIGINAL VALUE was layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(2)
 
         if character.is_npc:
             title = f"[CHARMED] {character.name}"
@@ -38,8 +42,8 @@ class CharacterCardWidget(QWidget):
 
         self.group_box = QGroupBox(title)
         group_layout = QVBoxLayout(self.group_box)
-        group_layout.setContentsMargins(6, 6, 6, 6)
-        group_layout.setSpacing(3)
+        group_layout.setContentsMargins(5, 4, 5, 4)
+        group_layout.setSpacing(2)
 
         if character.is_npc:
             info_layout = QHBoxLayout()
@@ -51,7 +55,8 @@ class CharacterCardWidget(QWidget):
             info_layout = QHBoxLayout()
             info_layout.setContentsMargins(0, 0, 0, 0)
             info_layout.addWidget(QLabel(f"<b>Level:</b> {character.level}"))
-            info_layout.addWidget(QLabel(f"<b>XP:</b> {character.experience}"))
+            info_layout.addWidget(QLabel(f"<b>Combat XP:</b> {getattr(character, 'combat_xp', 0)}"))
+            #info_layout.addWidget(QLabel(f"<b>Fortune:</b> {getattr(character, 'fortune', 0)}"))
             info_layout.addWidget(QLabel(f"<b>MR:</b> {character.magic_resistance}"))
             if character.detrap_skill > 0:
                 info_layout.addWidget(QLabel(f"<b>Detrap:</b> {character.detrap_skill}"))

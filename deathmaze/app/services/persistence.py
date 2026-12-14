@@ -108,6 +108,8 @@ class CharacterSerializer:
             class_type=ClassType[data["class_type"]],
             level=data.get("level", 1),
             experience=data.get("experience", 0),
+            combat_xp=data.get("combat_xp", 0),
+            fortune=data.get("fortune", 0),
             created_date=formatted_created,
             death_date=formatted_death,
             max_hp=data.get("max_hp", 10),
@@ -127,7 +129,7 @@ class CharacterSerializer:
             is_in_party=data.get("is_in_party", False),
             is_npc=data.get("is_npc", False),
             combat_row=data.get("combat_row", 0),
-            combat_col=data.get("combat_col", 0)
+            combat_col=data.get("combat_col", 0),
         )
 
     @classmethod

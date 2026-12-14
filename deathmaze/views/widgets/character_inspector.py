@@ -91,7 +91,10 @@ class CharacterInspectorWidget(QWidget):
 
         info_lbl = QLabel(
             f"<b>Location:</b> {'Active Party' if char.is_in_party else 'Tavern / Town Stable'} | "
-            f"<b>Level:</b> {char.level} | <b>XP:</b> {char.experience} | <b>Created:</b> {char.created_date}"
+            f"<b>Level:</b> {char.level} | "
+            f"<b>Experience:</b> {getattr(char, 'experience', 0)} | "
+            f"<b>Combat XP:</b> {getattr(char, 'combat_xp', 0)} | "
+            f"<b>Created:</b> {char.created_date}"
         )
         self.container_layout.addWidget(info_lbl)
         self.container_layout.addWidget(self._create_divider())
@@ -107,6 +110,21 @@ class CharacterInspectorWidget(QWidget):
         self.hp_spin.setValue(char.current_hp)
         self.hp_spin.valueChanged.connect(self._on_hp_changed)
         stats_grid.addWidget(self.hp_spin, row_idx, 1)
+        row_idx += 1
+
+        stats_grid.addWidget(QLabel("Fortune (At Home):"), row_idx, 0)
+        self.fortune_label = QLabel(str(getattr(char, "fortune", 0)))
+        stats_grid.addWidget(self.fortune_label, row_idx, 1)
+        row_idx += 1
+
+        stats_grid.addWidget(QLabel("Experience (Banked):"), row_idx, 0)
+        self.experience_label = QLabel(str(getattr(char, "experience", 0)))
+        stats_grid.addWidget(self.experience_label, row_idx, 1)
+        row_idx += 1
+
+        stats_grid.addWidget(QLabel("Combat XP:"), row_idx, 0)
+        self.combat_xp_label = QLabel(str(getattr(char, "combat_xp", 0)))
+        stats_grid.addWidget(self.combat_xp_label, row_idx, 1)
         row_idx += 1
 
         if char.is_npc:
@@ -127,20 +145,23 @@ class CharacterInspectorWidget(QWidget):
             else:
                 self.mw_spin = None
 
-            stats_grid.addWidget(QLabel("Bezants (Coins):"), row_idx, 0)
-            self.bezants_spin = QSpinBox()
-            self.bezants_spin.setRange(0, 99999)
-            self.bezants_spin.setValue(char.bezants)
-            self.bezants_spin.valueChanged.connect(self._on_bezants_changed)
-            stats_grid.addWidget(self.bezants_spin, row_idx, 1)
-            row_idx += 1
+            # Old Bezants and Gems Logic. I do NOT think this is needed on the detailed inspector. 
+            ### These values should have been rolled into Fortune.
 
-            stats_grid.addWidget(QLabel("Gems:"), row_idx, 0)
-            self.gems_spin = QSpinBox()
-            self.gems_spin.setRange(0, 999)
-            self.gems_spin.setValue(char.gems)
-            self.gems_spin.valueChanged.connect(self._on_gems_changed)
-            stats_grid.addWidget(self.gems_spin, row_idx, 1)
+            # stats_grid.addWidget(QLabel("Bezants (Coins):"), row_idx, 0)
+            # self.bezants_spin = QSpinBox()
+            # self.bezants_spin.setRange(0, 99999)
+            # self.bezants_spin.setValue(char.bezants)
+            # self.bezants_spin.valueChanged.connect(self._on_bezants_changed)
+            # stats_grid.addWidget(self.bezants_spin, row_idx, 1)
+            # row_idx += 1
+
+            # stats_grid.addWidget(QLabel("Gems:"), row_idx, 0)
+            # self.gems_spin = QSpinBox()
+            # self.gems_spin.setRange(0, 999)
+            # self.gems_spin.setValue(char.gems)
+            # self.gems_spin.valueChanged.connect(self._on_gems_changed)
+            # stats_grid.addWidget(self.gems_spin, row_idx, 1)
 
         self.container_layout.addWidget(stats_group)
         self.container_layout.addWidget(self._create_divider())

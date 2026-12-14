@@ -1,19 +1,22 @@
 from PySide6.QtWidgets import QLabel, QWidget, QVBoxLayout, QSizePolicy
 from PySide6.QtCore import Qt, QSize
 
+# Note: if you you change the SLOT_HEIGHT value from 245 here, 
+# you MUST use the same heigh value in character_card for CharacterCardWidget
+# self.SetFixedSize, self.SetMinSize, & self.SetMaxSize
+SLOT_WIDTH = 375
+SLOT_HEIGHT = 245
+
 
 class EmptySlotWidget(QWidget):
-    """Compact visual placeholder widget representing an empty tactical 3x3 slot."""
+    """Fixed-size placeholder representing an empty tactical 3x3 slot."""
 
     def __init__(self, row: int, col: int, parent=None):
         super().__init__(parent)
         self.target_row = row
         self.target_col = col
-        
-        # Enforce strict fixed sizing and prevent layout compression/shrinkage
-        self.setFixedSize(QSize(375, 260))
-        self.setMinimumSize(375, 260)
-        self.setMaximumSize(375, 260)
+
+        self.setFixedSize(QSize(SLOT_WIDTH, SLOT_HEIGHT))
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.setAcceptDrops(False)
 

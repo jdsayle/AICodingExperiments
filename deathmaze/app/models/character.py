@@ -80,7 +80,9 @@ class Character:
     name: str
     class_type: ClassType
     level: int = 1
-    experience: int = 0
+    experience: int = 0    # Saved / banked Experience Points (lost on death)
+    combat_xp: int = 0     # Unbanked XP accumulated during current Deathmaze run
+    fortune: int = 0       # Banked / home Bezants carried between games (lost on death)
     created_date: str = ""
     death_date: Optional[str] = None
 
@@ -104,10 +106,12 @@ class Character:
 
     # Status Flags & Tactical Placement
     is_alive: bool = True
+    fortune: int = 0       # Banked / home Bezants carried between games (lost on death)
+    combat_xp: int = 0     # Unbanked XP accumulated during current Deathmaze run
     is_retired: bool = False
     is_in_party: bool = False  # True = ACTIVE party, False = TAVERN/TOWN
     is_npc: bool = False       # True = Charmed Monster / NPC (Max 3 in party)
-    combat_row: int = 0        # 0 = Front Row, 1 = Back Row, 2 = NPC Row
+    combat_row: int = 0        # 0 = Front Row, 1 = Middle Row, 2 = Back (non-combat) Row
     combat_col: int = 0        # 0, 1, or 2 (Column within the row)
 
     @property

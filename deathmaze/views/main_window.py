@@ -1,11 +1,13 @@
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QTabWidget,
-    QScrollArea, QMessageBox, QDialog
+    QScrollArea, QMessageBox, QDialog, QComboBox, QLabel, QPushButton,
+    QSpinBox, QInputDialog
 )
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from app.services.character_manager import CharacterManager
 from app.services.rules_engine import RulesEngine
+from app.services.party_rules import ALLOWED_GEM_VALUES, PartyRules
 from views.widgets.party_sidebar import PartySidebar
 from views.widgets.grid_dashboard import ActivePartyDashboardGrid
 from views.widgets.create_character_tab import CreateCharacterTab
@@ -14,14 +16,67 @@ from views.widgets.item_picker_dialog import AddItemDialog
 from views.widgets.add_charmed_dialog import AddCharmedDialog
 
 
+class PartyTreasureAndXpStrip(QWidget):
+    """Compact single-row bar displaying shared Treasure (Spoils) and Combat XP actions."""
+    xp_requested = Signal()
+    spoils_changed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 2)
+        row.setSpacing(6)
+
+        self.treasure_label = QLabel("<b>Treasure:</b> 0 Bezants | 0 Gems (0 total)")
+        row.addWidget(self.treasure_label)
+        row.addStretch()
+
+        row.addWidget(QLabel("Bezants:"))
+        self.bezants_spin = QSpinBox()
+        self.bezants_spin.setRange(0, 999999)
+        self.bezants_spin.setMaximumWidth(80)
+        row.addWidget(self.bezants_spin)
+
+        row.addWidget(QLabel("Gem:"))
+        self.gem_value_combo = QComboBox()
+        for val in ALLOWED_GEM_VALUES:
+            self.gem_value_combo.addItem(f"{val}g", val)
+        self.gem_value_combo.setMaximumWidth(72)
+        row.addWidget(self.gem_value_combo)
+
+        self.add_gem_btn = QPushButton("+ Gem")
+        self.remove_gem_btn = QPushButton("- Gem")
+        self.xp_btn = QPushButton("XP")
+        self.xp_btn.clicked.connect(self.xp_requested.emit)
+
+        row.addWidget(self.add_gem_btn)
+        row.addWidget(self.remove_gem_btn)
+        row.addWidget(self.xp_btn)
+
+    def refresh(self, pool: dict, survivor_count: int = 0) -> None:
+        bezants = int(pool.get("bezants", 0))
+        gems = list(pool.get("gems", []))
+        count = len(gems)
+        total = PartyRules.total_spoils_value(pool)
+        share_text = f" (~{total // survivor_count} each)" if survivor_count > 0 else ""
+        gem_breakdown = f" [{', '.join(str(g) for g in gems)}]" if gems else ""
+        self.treasure_label.setText(
+            f"<b>Treasure:</b> {bezants} Bezants | {count} Gems{gem_breakdown} | Total: {total}{share_text}"
+        )
+        self.bezants_spin.blockSignals(True)
+        self.bezants_spin.setValue(bezants)
+        self.bezants_spin.blockSignals(False)
+
+
 class MainWindow(QMainWindow):
     """Main window coordinating sidebar, 3x3 tactical dashboard, inspector, and character creation."""
 
     def __init__(self, manager: CharacterManager, parent=None):
         super().__init__(parent)
         self.manager = manager
+        self.spoils_pool = PartyRules.create_spoils_pool()
         self.setWindowTitle("DeathMaze Deluxe - Desktop Manager")
-        self.resize(1150, 700)
+        self.resize(1220, 780)
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
@@ -57,8 +112,17 @@ class MainWindow(QMainWindow):
         )
         self.dashboard_scroll.setWidget(self.dashboard_grid_widget)
 
+        self.treasure_xp_strip = PartyTreasureAndXpStrip(self)
+        self.treasure_xp_strip.xp_requested.connect(self._on_combat_xp_requested)
+        self.treasure_xp_strip.bezants_spin.valueChanged.connect(self._on_spoils_bezants_changed)
+        self.treasure_xp_strip.add_gem_btn.clicked.connect(self._on_add_spoils_gem_clicked)
+        self.treasure_xp_strip.remove_gem_btn.clicked.connect(self._on_remove_spoils_gem_clicked)
+
         dash_layout = QVBoxLayout(self.dashboard_tab)
-        dash_layout.addWidget(self.dashboard_scroll)
+        dash_layout.setContentsMargins(6, 4, 6, 4)
+        dash_layout.setSpacing(4)
+        dash_layout.addWidget(self.treasure_xp_strip)
+        dash_layout.addWidget(self.dashboard_scroll, stretch=1)
         self.tabs.addTab(self.dashboard_tab, "Active Party Dashboard")
 
         self.inspector_tab = QWidget()
@@ -71,6 +135,50 @@ class MainWindow(QMainWindow):
 
         self.refresh_ui()
         self.showNormal()
+
+    def _on_spoils_bezants_changed(self, value: int) -> None:
+        self.spoils_pool["bezants"] = max(0, int(value))
+        self.refresh_ui()
+
+    def _on_add_spoils_gem_clicked(self) -> None:
+        gem_val = self.treasure_xp_strip.gem_value_combo.currentData()
+        if gem_val is not None:
+            PartyRules.add_gem(self.spoils_pool, int(gem_val))
+            self.refresh_ui()
+
+    def _on_remove_spoils_gem_clicked(self) -> None:
+        gem_val = self.treasure_xp_strip.gem_value_combo.currentData()
+        if gem_val is None:
+            return
+        try:
+            PartyRules.remove_gem(self.spoils_pool, int(gem_val))
+            self.refresh_ui()
+        except ValueError as e:
+            QMessageBox.warning(self, "Cannot Remove Gem", str(e))
+
+    def _on_combat_xp_requested(self) -> None:
+        all_chars = self.manager.list_characters()
+        survivors = PartyRules.living_active_pcs(all_chars)
+        if not survivors:
+            QMessageBox.information(self, "No Living Active PCs", "There are no living active PCs to receive Combat XP.")
+            return
+
+        total_xp, ok = QInputDialog.getInt(
+            self,
+            "Award Combat XP",
+            f"Total battle XP (split evenly, rounded down, among {len(survivors)} living active PCs):",
+            0,
+            0,
+            999999,
+            1,
+        )
+        if not ok:
+            return
+
+        recipients = PartyRules.award_combat_xp(all_chars, total_xp)
+        for pc in recipients:
+            self.manager.repository.save(pc)
+        self.refresh_ui()
 
     def _clear_inspector_if_missing(self, char_name: str) -> None:
         current = self.inspector_widget.current_character
@@ -86,6 +194,9 @@ class MainWindow(QMainWindow):
 
         active_characters = [c for c in characters if getattr(c, "is_in_party", False)]
         self.dashboard_grid_widget.populate(active_characters)
+
+        survivor_count = len(PartyRules.living_active_pcs(active_characters))
+        self.treasure_xp_strip.refresh(self.spoils_pool, survivor_count=survivor_count)
 
         current = self.inspector_widget.current_character
         if current is not None:
@@ -122,11 +233,12 @@ class MainWindow(QMainWindow):
 
     def _on_leave_maze_clicked(self) -> None:
         all_chars = self.manager.list_characters()
-        outcome = RulesEngine.leave_maze(all_chars)
-        for char in outcome["reset"]:
-            self.manager.repository.save(char)
-        for npc in outcome["removed_npcs"]:
-            self.manager.delete_character(npc.name)
+        PartyRules.leave_maze_with_spoils(all_chars, self.spoils_pool)
+        for char in all_chars:
+            if getattr(char, "is_npc", False) and not getattr(char, "is_in_party", False):
+                self.manager.delete_character(char.name)
+            else:
+                self.manager.repository.save(char)
         self.refresh_ui()
 
     def _on_card_add_item_requested(self, char_name: str) -> None:

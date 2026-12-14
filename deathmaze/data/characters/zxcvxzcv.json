@@ -3,6 +3,8 @@
   "class_type": "WITCH_HUNTER",
   "level": 1,
   "experience": 0,
+  "combat_xp": 0,
+  "fortune": 0,
   "created_date": "2026-12-12",
   "death_date": null,
   "max_hp": 7,

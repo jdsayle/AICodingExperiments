@@ -2,7 +2,9 @@
   "name": "asdf2",
   "class_type": "WIZARD",
   "level": 1,
-  "experience": 0,
+  "experience": 1515,
+  "combat_xp": 0,
+  "fortune": 1418,
   "created_date": "2026-11-29",
   "death_date": null,
   "max_hp": 4,
@@ -53,5 +55,5 @@
   "is_in_party": true,
   "is_npc": false,
   "combat_row": 1,
-  "combat_col": 0
+  "combat_col": 1
 }
