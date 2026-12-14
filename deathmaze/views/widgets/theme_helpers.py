@@ -33,9 +33,13 @@ WIZARD_DARK_STYLESHEET = """
     QComboBox QAbstractItemView {
         background-color: #0f172a;
         color: #f8fafc;
-        selection-background-color: #38bdf8;
-        selection-color: #0f172a;
+        selection-background-color: #56677e;
+        selection-color: #f8fafc;
         border: 1px solid #475569;
+    }
+    QComboBox QAbstractItemView::item:selected {
+        background-color: #56677e;
+        color: #f8fafc;
     }
     QPushButton {
         background-color: #334155;
@@ -59,9 +63,13 @@ COMBO_POPUP_STYLESHEET = """
     QListView {
         background-color: #0f172a;
         color: #f8fafc;
-        selection-background-color: #38bdf8;
-        selection-color: #0f172a;
+        selection-background-color: #56677e;
+        selection-color: #f8fafc;
         border: 1px solid #475569;
+    }
+    QListView::item:selected {
+        background-color: #56677e;
+        color: #f8fafc;
     }
 """
 

@@ -42,4 +42,27 @@ class ThemeManager:
             apply_stylesheet(app, theme=self.DEFAULT_THEME)
             self.save_theme(self.DEFAULT_THEME)
             target_theme = self.DEFAULT_THEME
+        app.setStyleSheet(app.styleSheet() + """
+            QLineEdit,
+            QSpinBox,
+            QDoubleSpinBox,
+            QComboBox,
+            QSpinBox QLineEdit,
+            QDoubleSpinBox QLineEdit,
+            QComboBox QLineEdit,
+            QInputDialog QLineEdit,
+            QInputDialog QSpinBox,
+            QInputDialog QSpinBox QLineEdit {
+                selection-background-color: #56677e;
+                selection-color: #f8fafc;
+            }
+            QComboBox QAbstractItemView {
+                selection-background-color: #56677e;
+                selection-color: #f8fafc;
+            }
+            QComboBox QAbstractItemView::item:selected {
+                background-color: #56677e;
+                color: #f8fafc;
+            }
+        """)
         return target_theme

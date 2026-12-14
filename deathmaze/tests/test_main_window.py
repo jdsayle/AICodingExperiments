@@ -1,7 +1,17 @@
 from app.models.enums import ClassType
 from app.services.character_manager import CharacterManager
 from app.services.repository import JsonCharacterRepository
-from views.main_window import MainWindow
+from views.main_window import MainWindow, PartyTreasureAndXpStrip
+
+
+def test_gem_dropdown_uses_high_contrast_popup_styles(qtbot):
+    strip = PartyTreasureAndXpStrip()
+    qtbot.addWidget(strip)
+
+    popup_stylesheet = strip.gem_value_combo.view().styleSheet()
+    assert "selection-background-color: #56677e;" in popup_stylesheet
+    assert "selection-color: #f8fafc;" in popup_stylesheet
+
 
 def test_inspector_updates_when_clicking_another_active_party_member(qtbot, tmp_path):
     """Clicking another active PC or Charmed NPC while on Detailed Inspector updates the sheet."""

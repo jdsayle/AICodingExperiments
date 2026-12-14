@@ -14,6 +14,7 @@ from views.widgets.create_character_tab import CreateCharacterTab
 from views.widgets.character_inspector import CharacterInspectorWidget
 from views.widgets.item_picker_dialog import AddItemDialog
 from views.widgets.add_charmed_dialog import AddCharmedDialog
+from views.widgets.theme_helpers import apply_dark_dropdown_fix
 
 
 class PartyTreasureAndXpStrip(QWidget):
@@ -39,9 +40,10 @@ class PartyTreasureAndXpStrip(QWidget):
 
         row.addWidget(QLabel("Gem:"))
         self.gem_value_combo = QComboBox()
+        apply_dark_dropdown_fix(self.gem_value_combo)
         for val in ALLOWED_GEM_VALUES:
             self.gem_value_combo.addItem(f"{val}g", val)
-        self.gem_value_combo.setMaximumWidth(72)
+        self.gem_value_combo.setMinimumWidth(78)
         row.addWidget(self.gem_value_combo)
 
         self.add_gem_btn = QPushButton("+ Gem")
