@@ -111,11 +111,12 @@ class CharacterCardWidget(QWidget):
 
             self.inspect_btn = QPushButton("View Full Sheet")
             self.inspect_btn.setFixedHeight(24)
+            self.inspect_btn.setFixedWidth(200)
             self.inspect_btn.clicked.connect(lambda: self.inspect_requested.emit(character.name))
 
             self.item_btn = QPushButton("Item")
             self.item_btn.setFixedHeight(24)
-            self.item_btn.setFixedWidth(64)
+            self.item_btn.setFixedWidth(94)
             self.item_btn.clicked.connect(lambda: self.add_item_requested.emit(character.name))
 
             btn_row.addWidget(self.inspect_btn)

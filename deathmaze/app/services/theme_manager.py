@@ -34,7 +34,8 @@ class ThemeManager:
         """Applies qt-material stylesheet to the application instance."""
         target_theme = theme_name or self.load_theme()
         try:
-            apply_stylesheet(app, theme=target_theme)
+            # Sets the size of the font used in the app :)
+            apply_stylesheet(app, theme=target_theme, extra={"font_size": "14px"})
             self.save_theme(target_theme)
         except Exception:
             # Fall back to default theme if specified theme file fails

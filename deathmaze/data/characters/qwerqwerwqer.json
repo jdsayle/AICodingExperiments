@@ -49,6 +49,6 @@
   "is_retired": false,
   "is_in_party": true,
   "is_npc": false,
-  "combat_row": 1,
+  "combat_row": 2,
   "combat_col": 2
 }
