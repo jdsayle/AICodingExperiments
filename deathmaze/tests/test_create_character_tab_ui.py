@@ -1,12 +1,13 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QCheckBox, QComboBox
 import pytest
 
-from app.models.enums import ClassType
+from app.models.enums import ClassType, WeaponType
 from app.services.character_creation_rules import CharacterCreationRules
 from app.services.character_manager import CharacterManager
 from app.services.repository import JsonCharacterRepository
 from views.widgets.create_character_tab import CreateCharacterTab
+from views.widgets.weapon_selector import WeaponSelectorWidget
 
 
 @pytest.fixture
@@ -17,6 +18,61 @@ def character_tab(qtbot, tmp_path):
     qtbot.addWidget(tab)
     tab.show()
     return tab, manager
+
+
+def test_weapon_selector_offers_two_throwing_daggers_except_for_peace_maker(qtbot):
+    selector = WeaponSelectorWidget()
+    qtbot.addWidget(selector)
+
+    for class_type in ClassType:
+        selector.set_class(class_type)
+        throwing_dagger_options = [
+            checkbox.text()
+            for checkbox in selector.checkboxes
+            if checkbox.property("weapon_type") == WeaponType.THROWING_DAGGER
+        ]
+        if class_type == ClassType.PEACE_MAKER:
+            assert throwing_dagger_options == []
+        else:
+            assert throwing_dagger_options == ["Throwing Dagger 1", "Throwing Dagger 2"]
+
+
+def test_weapon_selector_allows_two_throwing_daggers_but_caps_selection_at_two(qtbot):
+    selector = WeaponSelectorWidget()
+    qtbot.addWidget(selector)
+    selector.set_class(ClassType.HERO)
+
+    dagger_options = [
+        checkbox for checkbox in selector.checkboxes
+        if checkbox.property("weapon_type") == WeaponType.THROWING_DAGGER
+    ]
+    other_option = next(
+        checkbox for checkbox in selector.checkboxes
+        if checkbox.property("weapon_type") == WeaponType.DAGGER
+    )
+
+    dagger_options[0].setChecked(True)
+    dagger_options[1].setChecked(True)
+
+    assert selector.get_selected_weapons() == [
+        WeaponType.THROWING_DAGGER,
+        WeaponType.THROWING_DAGGER,
+    ]
+    assert not other_option.isEnabled()
+
+
+def test_duplicate_weapon_combo_entries_are_numbered():
+    combo = QComboBox()
+
+    CreateCharacterTab._populate_weapon_combo(
+        combo,
+        [WeaponType.THROWING_DAGGER, WeaponType.THROWING_DAGGER],
+    )
+
+    assert [combo.itemText(index) for index in range(combo.count())] == [
+        "Throwing Dagger 1",
+        "Throwing Dagger 2",
+    ]
 
 
 def test_step2_displays_base_stats_from_character_creation_rules(qtbot, character_tab):

@@ -29,7 +29,7 @@ def test_base_stats_and_magic_user_classification():
 def test_weapon_and_bonus_rule_helpers():
     """Verify weapon selection, effective weapon lists, Option B choice, and secondary spell rules."""
     assert CharacterCreationRules.uses_weapon_selection(ClassType.HERO) is True
-    assert CharacterCreationRules.uses_weapon_selection(ClassType.HEALER) is False
+    assert CharacterCreationRules.uses_weapon_selection(ClassType.HEALER) is True
     assert CharacterCreationRules.uses_weapon_selection(ClassType.PEACE_MAKER) is False
 
     raw_weapons = [WeaponType.SWORD, WeaponType.AXE]
@@ -39,7 +39,8 @@ def test_weapon_and_bonus_rule_helpers():
     hero_weapons.append(WeaponType.DAGGER)
     assert raw_weapons == [WeaponType.SWORD, WeaponType.AXE]
 
-    assert CharacterCreationRules.get_effective_weapons(ClassType.HEALER, raw_weapons) == [WeaponType.DAGGER]
+    healer_weapons = [WeaponType.DAGGER, WeaponType.THROWING_DAGGER]
+    assert CharacterCreationRules.get_effective_weapons(ClassType.HEALER, healer_weapons) == healer_weapons
     assert CharacterCreationRules.get_effective_weapons(ClassType.PEACE_MAKER, raw_weapons) == []
 
     assert CharacterCreationRules.requires_bonus_b_weapon_choice("b", [WeaponType.SWORD, WeaponType.AXE]) is True
@@ -73,6 +74,29 @@ def test_initialize_stats_and_starting_bonuses_directly():
     CharacterCreationRules.apply_starting_bonuses(fighter, bonus_b_cfg)
     assert fighter.weapons[1].skill_bonus == 1
     assert fighter.weapons[0].skill_bonus == 0
+
+
+def test_starting_bonus_targets_second_duplicate_weapon_instance():
+    character = Character(
+        name="Twin Daggers",
+        class_type=ClassType.HERO,
+        weapons=[
+            Weapon(name=WeaponType.THROWING_DAGGER),
+            Weapon(name=WeaponType.THROWING_DAGGER),
+        ],
+    )
+    config = CharacterCreationConfig(
+        name=character.name,
+        class_type=character.class_type,
+        selected_weapons=[WeaponType.THROWING_DAGGER, WeaponType.THROWING_DAGGER],
+        bonus_option="b",
+        bonus_weapon_target=WeaponType.THROWING_DAGGER,
+        bonus_weapon_index=1,
+    )
+
+    CharacterCreationRules.apply_starting_bonuses(character, config)
+
+    assert [weapon.skill_bonus for weapon in character.weapons] == [0, 1]
 
 
 def test_create_hero_with_bonus_a(manager: CharacterManager):

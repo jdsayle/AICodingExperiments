@@ -1,9 +1,9 @@
 from datetime import datetime
 from typing import List, Optional, Tuple
 from app.models.character import Character, Weapon, CharacterCreationConfig
-from app.models.enums import ClassType, WeaponType
 from app.services.repository import BaseCharacterRepository
 from app.services.rules_engine import RulesEngine
+from app.services.character_creation_rules import CharacterCreationRules
 
 
 MAX_ACTIVE_PCS = 6
@@ -23,6 +23,7 @@ class CharacterManager:
         if existing:
             raise ValueError(f"Character with name '{config.name}' already exists. Names must be unique.")
 
+        CharacterCreationRules.validate_weapon_selection(config.class_type, config.selected_weapons)
         character = Character(
             name=config.name,
             class_type=config.class_type,
@@ -32,18 +33,13 @@ class CharacterManager:
 
         RulesEngine.initialize_character_stats(character, config.class_type)
 
-        if config.class_type == ClassType.PEACE_MAKER:
-            pass
-        elif config.class_type == ClassType.HEALER:
-            character.weapons.append(Weapon(name=WeaponType.DAGGER))
-            character.equipped_weapon_index = 0
-        else:
-            for w_type in config.selected_weapons:
-                character.weapons.append(Weapon(name=w_type))
-
-            if character.weapons and config.equipped_weapon:
-                for idx, w in enumerate(character.weapons):
-                    if w.name == config.equipped_weapon:
+        character.weapons.extend(Weapon(name=w_type) for w_type in config.selected_weapons)
+        if character.weapons:
+            if config.equipped_weapon_index is not None and 0 <= config.equipped_weapon_index < len(character.weapons):
+                character.equipped_weapon_index = config.equipped_weapon_index
+            elif config.equipped_weapon is not None:
+                for idx, weapon in enumerate(character.weapons):
+                    if weapon.name == config.equipped_weapon:
                         character.equipped_weapon_index = idx
                         break
 

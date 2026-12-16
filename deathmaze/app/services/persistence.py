@@ -1,7 +1,7 @@
 import json
 from dataclasses import asdict
 from typing import Dict, Any
-from app.models.character import Character, Weapon, Item, Spell
+from app.models.character import Character, Weapon, Item, Spell, MAX_CARRIED_WEAPONS
 from app.models.enums import ClassType, ItemType, WeaponType
 
 
@@ -29,6 +29,9 @@ class CharacterSerializer:
 
     @staticmethod
     def to_dict(character: Character) -> Dict[str, Any]:
+        if len(character.weapons) > MAX_CARRIED_WEAPONS:
+            raise ValueError(f"Characters may carry at most {MAX_CARRIED_WEAPONS} weapons.")
+
         data = asdict(character)
         data["class_type"] = character.class_type.name
 
@@ -51,6 +54,7 @@ class CharacterSerializer:
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> Character:
+        raw_weapons = data.get("weapons", [])
         weapons = [
             Weapon(
                 name=WeaponType[w["name"]],
@@ -58,8 +62,14 @@ class CharacterSerializer:
                 combat_bonus=w.get("combat_bonus", 0),
                 skill_bonus=w.get("skill_bonus", 0)
             )
-            for w in data.get("weapons", [])
+            for w in raw_weapons[:MAX_CARRIED_WEAPONS]
         ]
+        equipped_weapon_index = data.get("equipped_weapon_index")
+        if equipped_weapon_index is not None and (
+            not isinstance(equipped_weapon_index, int)
+            or not 0 <= equipped_weapon_index < len(weapons)
+        ):
+            equipped_weapon_index = 0 if weapons else None
 
         items = []
         for raw_item in data.get("items", []):
@@ -119,7 +129,7 @@ class CharacterSerializer:
             detrap_skill=data.get("detrap_skill", 0),
             combat_strength=data.get("combat_strength", 0),
             weapons=weapons,
-            equipped_weapon_index=data.get("equipped_weapon_index"),
+            equipped_weapon_index=equipped_weapon_index,
             items=items,
             spells=spells,
             bezants=data.get("bezants", 0),

@@ -1,11 +1,11 @@
 {
-  "name": "qwerqwerwqer",
+  "name": "werwerwer",
   "class_type": "WIZARD",
   "level": 1,
-  "experience": 22085,
+  "experience": 0,
   "combat_xp": 0,
-  "fortune": 1418,
-  "created_date": "2026-12-12",
+  "fortune": 0,
+  "created_date": "2026-12-15",
   "death_date": null,
   "max_hp": 4,
   "current_hp": 4,
@@ -19,25 +19,22 @@
       "is_magical": false,
       "combat_bonus": 0,
       "skill_bonus": 0
+    },
+    {
+      "name": "THROWING_DAGGER",
+      "is_magical": false,
+      "combat_bonus": 0,
+      "skill_bonus": 1
     }
   ],
-  "equipped_weapon_index": null,
+  "equipped_weapon_index": 1,
   "items": [],
   "spells": [
     {
-      "name": "Mage Armor",
-      "cost": 1,
-      "is_combat_spell": false,
-      "description": "Creates 1D3 bonus hit point field against upcoming non-magic wounds.",
-      "allowed_classes": [
-        "WIZARD"
-      ]
-    },
-    {
-      "name": "Lightning",
+      "name": "Heal",
       "cost": 2,
-      "is_combat_spell": true,
-      "description": "Target single monster. Suffers 1D6+2 wounds on fail resist.",
+      "is_combat_spell": false,
+      "description": "Heal 1d6 wounds on single character. Cannot heal magic wounds.",
       "allowed_classes": [
         "WIZARD"
       ]
@@ -47,8 +44,8 @@
   "gems": 0,
   "is_alive": true,
   "is_retired": false,
-  "is_in_party": true,
+  "is_in_party": false,
   "is_npc": false,
-  "combat_row": 2,
+  "combat_row": 1,
   "combat_col": 2
 }

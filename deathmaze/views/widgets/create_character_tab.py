@@ -1,3 +1,5 @@
+from collections import Counter
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -122,8 +124,13 @@ class CreateCharacterTab(QWidget):
     @staticmethod
     def _populate_weapon_combo(combo: QComboBox, weapons: list[WeaponType]) -> None:
         combo.clear()
+        totals = Counter(weapons)
+        seen: Counter[WeaponType] = Counter()
         for w_type in weapons:
             display_name = w_type.name.replace("_", " ").title() if isinstance(w_type, WeaponType) else str(w_type)
+            seen[w_type] += 1
+            if totals[w_type] > 1:
+                display_name += f" {seen[w_type]}"
             combo.addItem(display_name, w_type)
 
     def _current_class(self) -> ClassType:
@@ -307,9 +314,14 @@ class CreateCharacterTab(QWidget):
             if isinstance(class_type, ClassType)
             else []
         )
-        equipped_weapon = (
-            self.equipped_combo.currentData()
+        equipped_weapon_index = (
+            self.equipped_combo.currentIndex()
             if selected_weapons and self.equipped_combo.isVisible()
+            else None
+        )
+        equipped_weapon = (
+            selected_weapons[equipped_weapon_index]
+            if equipped_weapon_index is not None and 0 <= equipped_weapon_index < len(selected_weapons)
             else None
         )
         primary_spell = self.spell_selector_1.get_selected_spell() if self._is_magic_user() else None
@@ -321,9 +333,14 @@ class CreateCharacterTab(QWidget):
             and CharacterCreationRules.requires_secondary_spell(class_type, bonus)
             else None
         )
-        bonus_weapon_target = (
-            self.weapon_combo_bonus_b.currentData()
+        bonus_weapon_index = (
+            self.weapon_combo_bonus_b.currentIndex()
             if CharacterCreationRules.requires_bonus_b_weapon_choice(bonus, selected_weapons)
+            else None
+        )
+        bonus_weapon_target = (
+            selected_weapons[bonus_weapon_index]
+            if bonus_weapon_index is not None and 0 <= bonus_weapon_index < len(selected_weapons)
             else None
         )
 
@@ -332,10 +349,12 @@ class CreateCharacterTab(QWidget):
             class_type=class_type,
             selected_weapons=selected_weapons,
             equipped_weapon=equipped_weapon,
+            equipped_weapon_index=equipped_weapon_index,
             primary_spell=primary_spell,
             secondary_spell=secondary_spell,
             bonus_option=bonus,
             bonus_weapon_target=bonus_weapon_target,
+            bonus_weapon_index=bonus_weapon_index,
         )
 
         try:

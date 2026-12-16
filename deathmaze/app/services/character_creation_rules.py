@@ -1,11 +1,16 @@
 from typing import Iterable, List, Optional
 
-from app.models.character import Character, CharacterCreationConfig
+from app.models.character import Character, CharacterCreationConfig, MAX_CARRIED_WEAPONS
 from app.models.enums import ClassType, WeaponType
+from app.services.combat_and_spell_rules import CombatAndSpellRules
 
 
 class CharacterCreationRules:
     """Encapsulates class base stats, magic-user classification, weapon/bonus rules, and starting bonuses."""
+
+    DUPLICABLE_WEAPON_TYPES: frozenset[WeaponType] = frozenset({
+        WeaponType.THROWING_DAGGER,
+    })
 
     BASE_STATS: dict[ClassType, dict[str, int]] = {
         ClassType.HERO: {"hp": 8, "mr": 1, "detrap": 0},
@@ -17,7 +22,6 @@ class CharacterCreationRules:
     }
 
     WEAPONLESS_CLASSES: frozenset[ClassType] = frozenset({
-        ClassType.HEALER,
         ClassType.PEACE_MAKER,
     })
 
@@ -27,8 +31,24 @@ class CharacterCreationRules:
 
     @classmethod
     def uses_weapon_selection(cls, class_type: ClassType) -> bool:
-        """Returns False for classes with fixed/no weapon selection (Healer and Peace Maker)."""
+        """Returns False for classes that cannot select weapons."""
         return class_type not in cls.WEAPONLESS_CLASSES
+
+    @classmethod
+    def validate_weapon_selection(cls, class_type: ClassType, weapons: Iterable[WeaponType]) -> None:
+        selected = list(weapons)
+        if len(selected) > MAX_CARRIED_WEAPONS:
+            raise ValueError(f"Characters may carry at most {MAX_CARRIED_WEAPONS} weapons.")
+
+        allowed_weapons = CombatAndSpellRules.CLASS_WEAPON_RESTRICTIONS.get(class_type, set())
+        if any(weapon not in allowed_weapons for weapon in selected):
+            raise ValueError(f"{class_type.name.replace('_', ' ').title()} cannot select one or more of these weapons.")
+
+        if any(
+            weapon not in cls.DUPLICABLE_WEAPON_TYPES and selected.count(weapon) > 1
+            for weapon in set(selected)
+        ):
+            raise ValueError("Only Throwing Daggers may be selected more than once.")
 
     @classmethod
     def get_effective_weapons(
@@ -37,8 +57,6 @@ class CharacterCreationRules:
         selected_weapons: Optional[Iterable[WeaponType]] = None,
     ) -> List[WeaponType]:
         """Returns a new list of effective starting weapons for the given class."""
-        if class_type == ClassType.HEALER:
-            return [WeaponType.DAGGER]
         if class_type == ClassType.PEACE_MAKER:
             return []
         return list(selected_weapons or [])
@@ -79,6 +97,11 @@ class CharacterCreationRules:
         elif bonus == "b":
             if character.class_type == ClassType.PEACE_MAKER:
                 character.magic_resistance += 1
+            elif (
+                config.bonus_weapon_index is not None
+                and 0 <= config.bonus_weapon_index < len(character.weapons)
+            ):
+                character.weapons[config.bonus_weapon_index].skill_bonus += 1
             elif len(character.weapons) == 1:
                 character.weapons[0].skill_bonus += 1
             elif len(character.weapons) > 1 and config.bonus_weapon_target:

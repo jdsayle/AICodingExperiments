@@ -3,6 +3,9 @@ from typing import List, Optional
 from app.models.enums import ClassType, ItemType, WeaponType
 
 
+MAX_CARRIED_WEAPONS = 2
+
+
 @dataclass
 class Weapon:
     name: WeaponType
@@ -66,6 +69,8 @@ class CharacterCreationConfig:
     secondary_spell: Optional[Spell] = None
     bonus_option: str = "a"  # "a", "b", "c", or "d"
     bonus_weapon_target: Optional[WeaponType] = None
+    equipped_weapon_index: Optional[int] = None
+    bonus_weapon_index: Optional[int] = None
 
 
 @dataclass

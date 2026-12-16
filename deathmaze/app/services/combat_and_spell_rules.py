@@ -31,7 +31,7 @@ class CombatAndSpellRules:
             WeaponType.THROWING_DAGGER,
         },
         ClassType.WIZARD: {WeaponType.DAGGER, WeaponType.THROWING_DAGGER},
-        ClassType.HEALER: {WeaponType.DAGGER},
+        ClassType.HEALER: {WeaponType.DAGGER, WeaponType.THROWING_DAGGER},
         ClassType.PEACE_MAKER: set(),
     }
 

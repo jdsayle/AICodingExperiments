@@ -2,7 +2,7 @@ import json
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from app.models.character import Character, Item
+from app.models.character import Character, Item, MAX_CARRIED_WEAPONS
 from app.models.enums import ItemType
 from app.services.persistence import CharacterSerializer
 
@@ -102,9 +102,14 @@ class JsonCharacterRepository(BaseCharacterRepository):
                 if character is not None:
                     raw_items = data.get("items", [])
                     character.items = [_deserialize_item(entry) for entry in raw_items]
-                return character
         except (json.JSONDecodeError, KeyError, ValueError):
             return None
+        if character is not None and (
+            len(data.get("weapons", [])) > MAX_CARRIED_WEAPONS
+            or data.get("equipped_weapon_index") != character.equipped_weapon_index
+        ):
+            self.save(character)
+        return character
 
     def list_all(self) -> List[Character]:
         characters = []

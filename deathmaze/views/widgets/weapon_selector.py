@@ -1,8 +1,10 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QCheckBox, QLabel, QGroupBox
 from PySide6.QtCore import Signal
 from typing import List
+from app.models.character import MAX_CARRIED_WEAPONS
 from app.models.enums import ClassType, WeaponType
 from app.services.rules_engine import RulesEngine
+from app.services.character_creation_rules import CharacterCreationRules
 
 
 class WeaponSelectorWidget(QWidget):
@@ -33,20 +35,23 @@ class WeaponSelectorWidget(QWidget):
             self.info_label.setText("Peace Makers cannot equip any weapons.")
             return
 
-        max_count = 1 if self.class_type == ClassType.HEALER else 2
-        self.info_label.setText(f"Select up to {max_count} weapon(s):")
+        self.info_label.setText(f"Select up to {MAX_CARRIED_WEAPONS} weapon(s):")
 
         allowed_weapons = RulesEngine.CLASS_WEAPON_RESTRICTIONS.get(self.class_type, set())
         for w_type in WeaponType:
             if w_type in allowed_weapons:
-                cb = QCheckBox(w_type.name.replace('_', ' ').title())
-                cb.setProperty("weapon_type", w_type)
-                cb.stateChanged.connect(self._on_check_changed)
-                self.group_layout.addWidget(cb)
-                self.checkboxes.append(cb)
+                copies = 2 if w_type in CharacterCreationRules.DUPLICABLE_WEAPON_TYPES else 1
+                label = w_type.name.replace('_', ' ').title()
+                for copy_number in range(1, copies + 1):
+                    option_label = f"{label} {copy_number}" if copies > 1 else label
+                    cb = QCheckBox(option_label)
+                    cb.setProperty("weapon_type", w_type)
+                    cb.stateChanged.connect(self._on_check_changed)
+                    self.group_layout.addWidget(cb)
+                    self.checkboxes.append(cb)
 
     def _on_check_changed(self) -> None:
-        max_allowed = 1 if self.class_type == ClassType.HEALER else 2
+        max_allowed = MAX_CARRIED_WEAPONS
         selected = self.get_selected_weapons()
         
         if len(selected) >= max_allowed:

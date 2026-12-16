@@ -1,21 +1,21 @@
 {
-  "name": "asdf2",
-  "class_type": "WIZARD",
+  "name": "asdfsadfsadfdsaf",
+  "class_type": "HEALER",
   "level": 1,
-  "experience": 22085,
+  "experience": 33113,
   "combat_xp": 0,
-  "fortune": 1418,
-  "created_date": "2026-11-29",
+  "fortune": 0,
+  "created_date": "2026-12-15",
   "death_date": null,
   "max_hp": 4,
   "current_hp": 4,
   "magic_wounds": 0,
-  "magic_resistance": 3,
+  "magic_resistance": 2,
   "detrap_skill": 0,
   "combat_strength": 0,
   "weapons": [
     {
-      "name": "DAGGER",
+      "name": "THROWING_DAGGER",
       "is_magical": false,
       "combat_bonus": 0,
       "skill_bonus": 0
@@ -27,24 +27,16 @@
       "skill_bonus": 0
     }
   ],
-  "equipped_weapon_index": 1,
-  "items": [
-    {
-      "name": "Blast",
-      "item_type": 5,
-      "effect": "2 Damage to Monster (First Row)",
-      "uses_remaining": 1,
-      "used_this_game": false
-    }
-  ],
+  "equipped_weapon_index": null,
+  "items": [],
   "spells": [
     {
-      "name": "Mage Armor",
+      "name": "Premonition",
       "cost": 1,
       "is_combat_spell": false,
-      "description": "Creates 1D3 bonus hit point field against upcoming non-magic wounds.",
+      "description": "Immediately detraps any discovered trap.",
       "allowed_classes": [
-        "WIZARD"
+        "HEALER"
       ]
     }
   ],
@@ -54,6 +46,6 @@
   "is_retired": false,
   "is_in_party": true,
   "is_npc": false,
-  "combat_row": 2,
+  "combat_row": 1,
   "combat_col": 1
 }
